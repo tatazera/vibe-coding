@@ -1103,15 +1103,14 @@ module STAND1
 
       def self.linhas_etiqueta(item)
         p = item[:peca]
-        l2 = p[:material].to_s
-        l2 += " · #{p[:nsec]} seções" if p[:sec] && p[:nsec].to_i > 1
-        ["#{p[:nome]} – #{format('%02d', item[:qtd])} und.#{p[:fv] ? ' · FRENTE E VERSO' : ''}", l2]
+        # Só o que você define no plugin: nome, quantidade e frente e verso. Medida está nas
+        # cotas; material e seções ficam no PDF e no card da peça.
+        ["#{p[:nome]} – #{format('%02d', item[:qtd])} und.#{p[:fv] ? ' · FRENTE E VERSO' : ''}"]
       end
 
       # Linhas da etiqueta: [{texto, h, y, cor}], y = distância do topo da etiqueta.
       def self.etiqueta_linhas(item, lbl)
-        l1, l2 = linhas_etiqueta(item)
-        ls = [[l1, lbl, :normal], [l2, 0.8 * lbl, :normal]]
+        ls = linhas_etiqueta(item).each_with_index.map { |t, i| [t, i.zero? ? lbl : 0.8 * lbl, :normal] }
         (item[:notas] || []).each { |t, k| ls << [t, 0.8 * lbl, k] }
         y = 0.0
         ls.map { |t, h, k| y += 1.35 * h; { texto: t, h: h, y: y, cor: k } }
@@ -1620,7 +1619,7 @@ module STAND1
         vals.sort.each_with_object([]) { |v, acc| acc << v if acc.empty? || v - acc.last > TOL_TOQUE }
       end
 
-      # NOME – N und. / material · L x A m / observações e marcas de revisão.
+      # NOME – N und. / observações e marcas de revisão.
       def self.etiqueta(e, it, x0, z0, lbl)
         topo = z0 - recuo_etiqueta(it[:peca], lbl)
         etiqueta_linhas(it, lbl).each { |l| texto(e, l[:texto], x0, topo - l[:y], l[:h], l[:cor]) }

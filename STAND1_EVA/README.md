@@ -93,8 +93,9 @@ Você marca a arte; o EVA mede, cota, diagrama e acompanha as mudanças do proje
   modelo, **sem fundo nem retângulo** (exporte com fundo transparente e edite no Canva): título
   "ARTES - AMBIENTE" e rótulo da revisão, cada peça de frente com largura no topo,
   altura à esquerda, **cotas em corrente dos recortes** (ou das seções, no painel seccionado,
-  com a altura total à direita) e a etiqueta *NOME – 03 und.* / *material* (sem a medida, que já
-  está nas cotas; em painel seccionado, *material · 9 seções*), em **Barlow** — a fonte do Canva
+  com a altura total à direita) e a etiqueta só com o que você define no plugin: *NOME – 03 und.*
+  (e *FRENTE E VERSO*, quando marcado) — a medida já está nas cotas; material e número de
+  seções ficam no PDF e no card da peça —, em **Barlow** — a fonte do Canva
   (instalada no Windows; sem ela, sai em Arial) (+ observação e, em vermelho, o que mudou desde a
   revisão — opcional). As
   peças são encaixadas no enquadramento 16:9 mais justo, com texto proporcional à prancha
