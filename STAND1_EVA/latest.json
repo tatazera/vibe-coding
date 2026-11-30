@@ -1,8 +1,12 @@
 {
-    "versao": "2.7.2",
-    "rbz": "https://raw.githubusercontent.com/tatazera/vibe-coding/main/STAND1_EVA/STAND1_EVA_v2.7.2.rbz",
-    "notas": "Mapa de Artes: a etiqueta mostra só o nome dado no plugin e a quantidade (a medida já está nas cotas), em fonte Barlow, a do Canva. Nova opção Seccionado para painel modulado (parede de vidro em octanorm): uma peça com a medida total, cada seção no lugar com o vão dos montantes e cotas seção por seção.",
+    "versao": "2.7.3",
+    "rbz": "https://raw.githubusercontent.com/tatazera/vibe-coding/main/STAND1_EVA/STAND1_EVA_v2.7.3.rbz",
+    "notas": "Mapa de Artes: etiqueta só com o nome dado no plugin e a quantidade (a medida está nas cotas), em fonte Barlow. Nova opção Seccionado para painel modulado (parede de vidro): uma peça com a medida total, cada seção no lugar e cotas seção por seção. Render IA: um prompt por cena marcada, cada um com seu Copiar; Salvar .txt gera um arquivo geral.",
     "historico": [
+        {
+            "versao": "2.7.3",
+            "notas": "Mapa de Artes: etiqueta só com o nome dado no plugin e a quantidade (a medida está nas cotas), em fonte Barlow. Nova opção Seccionado para painel modulado (parede de vidro): uma peça com a medida total, cada seção no lugar e cotas seção por seção. Render IA: um prompt por cena marcada, cada um com seu Copiar; Salvar .txt gera um arquivo geral."
+        },
         {
             "versao": "2.7.2",
             "notas": "Mapa de Artes: etiqueta sem a medida (já está nas cotas) e em fonte Barlow, a do Canva. Nova opção Seccionado para painel modulado (parede de vidro em octanorm): uma peça com a medida total, cada seção desenhada no lugar com o vão dos montantes e cotas seção por seção."
