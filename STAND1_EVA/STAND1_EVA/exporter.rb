@@ -130,6 +130,8 @@ module STAND1
           resolution: config[:resolution] || { width: 3840, height: 2160 },
           replace:    config[:replace],
           planta:     Planta.normalizar_cfg(config[:planta]),
+          corte:      config.key?(:corte) ? !!config[:corte] : true,
+          corte_pct:  [[(config[:corte_pct] || CORTE_PCT).to_f, 0.0].max, 20.0].min,
           ia:         ia,
           ia_chaves:  ia_info ? ia_info[:chaves] : [],
           avisos:     avisos,
@@ -163,12 +165,28 @@ module STAND1
           larg         = s[:resolution][:width] || 3840
           out_w, out_h = fit_resolution(s[:view], larg, s[:resolution][:height] || 2160)
 
+          # ISO e planta: a câmera é reenquadrada no desenho só para gravar e volta depois.
           gravar = lambda do
-            s[:view].write_image(filename:    path,
-                                 width:       out_w,
-                                 height:      out_h,
-                                 antialias:   true,
-                                 transparent: (s[:bg] == 'transparent'))
+            w, h = out_w, out_h
+            cam_cena = corte_auto?(s, s[:view]) ? clonar_camera(s[:view].camera) : nil
+            begin
+              if cam_cena
+                dims = (enquadrar(s[:view], larg, s[:corte_pct]) rescue nil)
+                if dims
+                  w, h = dims
+                else
+                  s[:view].camera = cam_cena
+                  s[:avisos] << "#{page.name}: corte automático não aplicado (nada desenhado no quadro) — exportada como está."
+                end
+              end
+              s[:view].write_image(filename:    path,
+                                   width:       w,
+                                   height:      h,
+                                   antialias:   true,
+                                   transparent: (s[:bg] == 'transparent'))
+            ensure
+              s[:view].camera = cam_cena if cam_cena
+            end
           end
           planta_na_cena(s, page, gravar)
           s[:exported] << page.name
@@ -259,6 +277,137 @@ module STAND1
         nova
       rescue
         c
+      end
+
+      # ── Corte automático: ISO e planta ─────────────────────────────────────────
+      # Faz o corte que era manual: a imagem acompanha o que está desenhado (modelo,
+      # grid, projeções, cotas, textos) com a mesma margem nos quatro lados — % do lado
+      # maior da imagem final. Só em câmera paralela (planta de topo e ISO); vistas e
+      # renders saem como estão. Nunca passa do quadro da cena: num arquivo com vários
+      # espaços, não puxa o vizinho para dentro da imagem.
+      #
+      # Como mede: grava uma prévia pequena com fundo transparente e lê os pixels com
+      # desenho. Uma segunda prévia, com a câmera um pouco acima, mostra para que lado o
+      # desenho anda (sentido das linhas da imagem) e quanto vale um px no modelo, sem
+      # depender de convenção do SketchUp.
+      CORTE_PCT = 3.0
+      SONDA_W   = 1200
+
+      def self.corte_auto?(s, view)
+        return false unless s[:corte]
+        cam = view.camera
+        return false if cam.perspective?
+        [:planta, :iso].include?(Planta.tipo_camera(cam)[:tipo])
+      rescue
+        false
+      end
+
+      def self.cam_aspecto(view)
+        asp = (view.camera.aspect_ratio.to_f rescue 0.0)
+        return asp if asp > 0.01
+        vw = view.vpwidth.to_f; vh = view.vpheight.to_f
+        vw > 0 && vh > 0 ? vw / vh : 16.0 / 9.0
+      end
+
+      # Prévia pequena e transparente -> caixa do desenho em px, nas linhas do arquivo.
+      def self.sondar(view)
+        tmp = File.join(Dir.tmpdir, "eva_sonda_#{Process.pid}.png")
+        h = [(SONDA_W / cam_aspecto(view)).round, 16].max
+        ok = view.write_image(filename: tmp, width: SONDA_W, height: h, antialias: false, transparent: true)
+        return nil unless ok && File.file?(tmp)
+        caixa_alfa(tmp)
+      ensure
+        (File.delete(tmp) if tmp && File.file?(tmp)) rescue nil
+      end
+
+      # { x0, x1, r0, r1, w, h }: colunas e linhas (ordem do arquivo) com alfa; nil se vazio.
+      def self.caixa_alfa(path)
+        rep = Sketchup::ImageRep.new
+        rep.load_file(path)
+        return nil unless rep.bits_per_pixel.to_i == 32
+        w = rep.width.to_i; h = rep.height.to_i
+        data   = rep.data
+        stride = w * 4 + rep.row_padding.to_i
+        x0 = w; x1 = -1; r0 = nil; r1 = nil
+        h.times do |r|
+          a = data.byteslice(r * stride, w * 4).unpack('C*')
+          i = 3; primeiro = nil; ultimo = nil
+          while i < a.size
+            if a[i] > 8
+              primeiro ||= i >> 2
+              ultimo = i >> 2
+            end
+            i += 4
+          end
+          next unless primeiro
+          x0 = primeiro if primeiro < x0
+          x1 = ultimo if ultimo > x1
+          r0 ||= r
+          r1 = r
+        end
+        r0 ? { x0: x0, x1: x1, r0: r0, r1: r1, w: w, h: h } : nil
+      rescue
+        nil
+      end
+
+      # Desloca a câmera no plano da tela (unidades do modelo): du para a direita, dv para cima.
+      def self.deslocar_camera(view, du, dv, altura = nil, aspecto = nil)
+        c  = view.camera
+        xa = c.xaxis; ya = c.yaxis
+        off = Geom::Vector3d.new(xa.x * du + ya.x * dv, xa.y * du + ya.y * dv, xa.z * du + ya.z * dv)
+        n = Sketchup::Camera.new(c.eye + off, c.target + off, c.up, false)
+        n.height = altura || c.height
+        asp = aspecto || (c.aspect_ratio.to_f rescue 0.0)
+        (n.aspect_ratio = asp) rescue nil if asp > 0.01
+        view.camera = n
+      end
+
+      # Reenquadra a câmera no desenho e devolve [largura, altura] da imagem final (nil se
+      # não deu para medir: a cena sai como está).
+      def self.enquadrar(view, larg, pct)
+        return nil unless defined?(Sketchup::ImageRep)
+        a = sondar(view) or return nil
+        alt0 = view.camera.height
+        d = alt0 * 0.04
+        deslocar_camera(view, 0.0, d)            # câmera sobe -> desenho desce na tela
+        b = sondar(view)
+        deslocar_camera(view, 0.0, -d)
+        return nil unless b
+
+        livre = ->(c, r) { r > 0 && r < c[:h] - 1 }
+        deltas = []
+        deltas << b[:r0] - a[:r0] if livre.call(a, a[:r0]) && livre.call(b, b[:r0])
+        deltas << b[:r1] - a[:r1] if livre.call(a, a[:r1]) && livre.call(b, b[:r1])
+        dr = deltas.max_by(&:abs) || 0
+        de_cima = dr >= 0                         # linha 0 do arquivo = topo da imagem
+        upp = dr.abs >= 2 ? d / dr.abs : alt0 / a[:h].to_f
+
+        w = a[:w]; h = a[:h]
+        x0 = a[:x0]; x1 = a[:x1] + 1
+        y0, y1 = de_cima ? [a[:r0], a[:r1] + 1] : [h - 1 - a[:r1], h - a[:r0]]
+        cw = x1 - x0; ch = y1 - y0
+        lado = [cw, ch].max / (1.0 - 2.0 * pct / 100.0)
+        m = lado * pct / 100.0
+        fx0 = [x0 - m, 0.0].max; fx1 = [x1 + m, w.to_f].min
+        fy0 = [y0 - m, 0.0].max; fy1 = [y1 + m, h.to_f].min
+        fw = fx1 - fx0; fh = fy1 - fy0
+        return nil if fw < 4 || fh < 4
+
+        du  = ((fx0 + fx1) / 2.0 - w / 2.0) * upp
+        dv  = (h / 2.0 - (fy0 + fy1) / 2.0) * upp
+        asp = fw / fh
+        deslocar_camera(view, du, dv, fh * upp, asp)
+
+        # Conferência: o desenho tem de ocupar a fração esperada da imagem nova.
+        c = sondar(view)
+        if c
+          esperado = cw / fw
+          medido   = (c[:x1] + 1 - c[:x0]) / c[:w].to_f
+          ratio = medido / esperado
+          deslocar_camera(view, 0.0, 0.0, view.camera.height * ratio, asp) if (ratio - 1.0).abs > 0.02 && ratio > 0.2
+        end
+        # a resolução escolhida vale para o lado maior (planta alta não vira uma tira gigante)
+        asp >= 1.0 ? limitar(larg.to_i, (larg.to_i / asp).round) : limitar((larg.to_i * asp).round, larg.to_i)
       end
 
       def self.aplicar_camera(view, page)

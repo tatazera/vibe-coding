@@ -964,6 +964,19 @@
     </div>
 
     <div class="section">
+      <div class="section-label">Corte automático</div>
+      <div class="planta-row"><label><input type="checkbox" id="pCorte" checked onchange="saveSettings()"> Cortar ISO e planta no desenho</label>
+        <span style="display:flex;align-items:center;gap:5px;font-size:12px;color:#888">margem
+          <input type="number" id="pCortePct" value="3" min="0" max="20" step="0.5" onchange="saveSettings()"
+            style="width:52px;padding:2px 4px;border:1px solid #ccc;border-radius:4px;font-size:12px" title="% do lado maior da imagem, igual nos quatro lados">%</span></div>
+      <div style="font-size:10.5px;color:#999;margin-top:5px;line-height:1.4">
+        A imagem acompanha o que está desenhado (modelo, grid, cotas e textos), com a mesma
+        margem nos quatro lados — o corte que você fazia à mão. Só em ISO e planta de topo
+        (câmera paralela); vistas e renders saem como a cena está. Nunca passa do quadro da cena.
+      </div>
+    </div>
+
+    <div class="section">
       <div class="section-label">Pasta de destino</div>
       <div class="folder-row">
         <div class="folder-path" id="pFolderPath">Nenhuma pasta selecionada</div>
@@ -1284,6 +1297,8 @@
       if (typeof s.criticals === 'string') document.getElementById('criticals').value = s.criticals;
       if (s.pRes)                        applyRes('p', s.pRes.w, s.pRes.h);
       if (s.pFolder)                     window.setFolder('pres', s.pFolder);
+      if (typeof s.pCorte === 'boolean') document.getElementById('pCorte').checked = s.pCorte;
+      if (typeof s.pCortePct === 'number') document.getElementById('pCortePct').value = s.pCortePct;
       if (typeof s.rbgApiKey === 'string' && s.rbgApiKey) {
         document.getElementById('rbgApiKey').value = s.rbgApiKey;
         // Chave já salva: recolhe a seção e mostra "Conectada".
@@ -1316,6 +1331,8 @@
       mapaNomes: (typeof mp !== 'undefined' ? mp.vocab : undefined),
       pRes: { w: pRes.width, h: pRes.height },
       pFolder: st.p.folder,
+      pCorte: document.getElementById('pCorte').checked,
+      pCortePct: parseFloat(document.getElementById('pCortePct').value) || 0,
       criticals: document.getElementById('criticals').value
     };
     su('save_settings', JSON.stringify(s));
@@ -2166,6 +2183,8 @@
     var config = {
       mode: 'presentation', scenes: sel, folder: st.p.folder,
       resolution: readRes('p'), background: st.p.bg, planta: plantaLer(),
+      corte: document.getElementById('pCorte').checked,
+      corte_pct: parseFloat(document.getElementById('pCortePct').value) || 0,
       ia: iaStyle, linhas: document.getElementById('pLinhas').value,
       // Substituir só faz sentido com uma cena: várias gravam com o próprio nome.
       replace: sel.length === 1 ? (st.p.replace || '') : ''

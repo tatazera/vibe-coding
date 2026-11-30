@@ -39,6 +39,10 @@ A câmera e a geometria vêm da imagem: o texto não descreve ângulo nem o esta
 - Opções de estilo que não existirem na sua versão do SketchUp são ignoradas e listadas nos avisos
   ao fim do export
 - Export em lote, uma cena por vez, com o nome do arquivo em andamento no rodapé
+- **Corte automático (ISO e planta):** a imagem acompanha o que está desenhado (modelo, grid,
+  cotas e textos) com a mesma margem nos quatro lados (padrão 3% do lado maior, ajustável) — o
+  corte que era feito à mão. Só em câmera paralela; vistas e renders saem como a cena está, e o
+  corte nunca passa do quadro da cena. A resolução escolhida vale para o lado maior da imagem
 - Restaura as configurações originais do modelo ao final
 
 ### Logos — tratamento de imagem
