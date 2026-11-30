@@ -323,10 +323,12 @@ module STAND1
       end
 
       # Prévia pequena e transparente -> caixa do desenho em px, nas linhas do arquivo.
-      def self.sondar(view)
+      # w, h: tamanho da prévia (padrão: leve, 1200 px). No refinamento é o da imagem final:
+      # texto e pontos das cotas têm tamanho em pixel e não escalam igual com a resolução.
+      def self.sondar(view, w = SONDA_W, h = nil, antialias = false)
         tmp = File.join(Dir.tmpdir, "eva_sonda_#{Process.pid}.png")
-        h = [(SONDA_W / cam_aspecto(view)).round, 16].max
-        ok = view.write_image(filename: tmp, width: SONDA_W, height: h, antialias: false, transparent: true)
+        h ||= [(w / cam_aspecto(view)).round, 16].max
+        ok = view.write_image(filename: tmp, width: w, height: h, antialias: antialias, transparent: true)
         return nil unless ok && File.file?(tmp)
         caixa_alfa(tmp)
       ensure
@@ -343,16 +345,11 @@ module STAND1
         stride = w * 4 + rep.row_padding.to_i
         x0 = w; x1 = -1; r0 = nil; r1 = nil
         h.times do |r|
-          a = data.byteslice(r * stride, w * 4).unpack('C*')
-          i = 3; primeiro = nil; ultimo = nil
-          while i < a.size
-            if a[i] > 8
-              primeiro ||= i >> 2
-              ultimo = i >> 2
-            end
-            i += 4
-          end
+          # pixel de 32 bits por vez; o alfa é o último byte (BGRA ou RGBA)
+          px = data.byteslice(r * stride, w * 4).unpack('N*')
+          primeiro = px.index { |v| (v & 0xFF) > 8 }
           next unless primeiro
+          ultimo = px.rindex { |v| (v & 0xFF) > 8 }
           x0 = primeiro if primeiro < x0
           x1 = ultimo if ultimo > x1
           r0 ||= r
@@ -379,6 +376,7 @@ module STAND1
       # não deu para medir: a cena sai como está).
       def self.enquadrar(view, larg, pct)
         return nil unless defined?(Sketchup::ImageRep)
+        asp0 = cam_aspecto(view)
         a = sondar(view) or return nil
         alt0 = view.camera.height
         d = alt0 * 0.04
@@ -411,16 +409,60 @@ module STAND1
         asp = fw / fh
         deslocar_camera(view, du, dv, fh * upp, asp)
 
-        # Conferência: o desenho tem de ocupar a fração esperada da imagem nova.
-        c = sondar(view)
-        if c
-          esperado = cw / fw
-          medido   = (c[:x1] + 1 - c[:x0]) / c[:w].to_f
-          ratio = medido / esperado
-          deslocar_camera(view, 0.0, 0.0, view.camera.height * ratio, asp) if (ratio - 1.0).abs > 0.02 && ratio > 0.2
-        end
-        # a resolução escolhida vale para o lado maior (planta alta não vira uma tira gigante)
+        # Refina na resolução final (a prévia leve erra onde há texto e pontos de cota).
+        asp = refinar(view, larg, pct, de_cima, asp, du, dv, asp0 * alt0 / 2.0, alt0 / 2.0)
+        dims_finais(larg, asp)
+      end
+
+      # A resolução escolhida vale para o lado maior (planta alta não vira uma tira gigante).
+      def self.dims_finais(larg, asp)
         asp >= 1.0 ? limitar(larg.to_i, (larg.to_i / asp).round) : limitar((larg.to_i * asp).round, larg.to_i)
+      end
+
+      # Mede o desenho NA RESOLUÇÃO FINAL e ajusta centro e tamanho do quadro até as quatro
+      # margens ficarem iguais. Nunca passa do quadro original da cena.
+      # cx, cy: deslocamento já aplicado ao centro; qu, qv: meio quadro original (u, v).
+      def self.refinar(view, larg, pct, de_cima, asp, cx, cy, qu, qv)
+        alvo = pct / 100.0
+        3.times do
+          cam_h = view.camera.height
+          w, h  = dims_finais(larg, asp)
+          # Mede no quadro exato (texto e pontos de cota têm tamanho fixo em px: uma medida
+          # num quadro maior erraria). Só se o desenho encostar na borda — e então estaria
+          # cortado — mede de novo com folga.
+          pad = 1.0
+          c = nil
+          2.times do
+            deslocar_camera(view, 0.0, 0.0, cam_h * pad, asp)
+            c = sondar(view, w, h, true)
+            deslocar_camera(view, 0.0, 0.0, cam_h, asp)
+            break unless c
+            break unless c[:x0] <= 0 || c[:x1] >= w - 1 || c[:r0] <= 0 || c[:r1] >= h - 1
+            pad = 1.15
+          end
+          return asp unless c
+          upp = cam_h * pad / h
+          y0 = de_cima ? c[:r0] : h - 1 - c[:r1]
+          y1 = de_cima ? c[:r1] + 1 : h - c[:r0]
+          x0 = c[:x0]; x1 = c[:x1] + 1
+          # desenho em unidades do modelo, relativo ao centro atual da câmera
+          u0 = (x0 - w / 2.0) * upp; u1 = (x1 - w / 2.0) * upp
+          v1 = (h / 2.0 - y0) * upp; v0 = (h / 2.0 - y1) * upp
+          lado = [u1 - u0, v1 - v0].max / (1.0 - 2.0 * alvo)
+          m = lado * alvo
+          fu0 = [u0 - m, -qu - cx].max; fu1 = [u1 + m, qu - cx].min
+          fv0 = [v0 - m, -qv - cy].max; fv1 = [v1 + m, qv - cy].min
+          return asp if fu1 - fu0 < 1e-6 || fv1 - fv0 < 1e-6
+          fw = fu1 - fu0; fh = fv1 - fv0
+          du = (fu0 + fu1) / 2.0; dv = (fv0 + fv1) / 2.0
+          cur_w = cam_h * asp
+          estavel = (fh - cam_h).abs < 0.004 * cam_h && (fw - cur_w).abs < 0.004 * cur_w &&
+                    du.abs < 0.004 * cur_w && dv.abs < 0.004 * cam_h
+          break if estavel
+          deslocar_camera(view, du, dv, fh, fw / fh)
+          cx += du; cy += dv; asp = fw / fh
+        end
+        asp
       end
 
       def self.aplicar_camera(view, page)

@@ -41,7 +41,8 @@ A câmera e a geometria vêm da imagem: o texto não descreve ângulo nem o esta
 - Export em lote, uma cena por vez, com o nome do arquivo em andamento no rodapé
 - **Corte automático (ISO e planta):** a imagem acompanha o que está desenhado (modelo, grid,
   cotas e textos) com a mesma margem nos quatro lados (padrão 3% do lado maior, ajustável) — o
-  corte que era feito à mão. Só em câmera paralela; vistas e renders saem como a cena está, e o
+  corte que era feito à mão. A margem é medida na resolução final da imagem (texto e pontos de
+  cota têm tamanho fixo em pixel). Só em câmera paralela; vistas e renders saem como a cena está, e o
   corte nunca passa do quadro da cena. A resolução escolhida vale para o lado maior da imagem
 - **ISO com cotas:** marque **Gerar também a ISO com cotas** e cada ISO (câmera paralela) sai em
   dois arquivos: `NOME.png` e `NOME - cotas.png`. As cotas são **nativas do SketchUp** (herdam o
@@ -51,11 +52,13 @@ A câmera e a geometria vêm da imagem: o texto não descreve ângulo nem o esta
   orçamento usa) vem das **paredes e testeiras**, reconhecidas pela forma — placa vertical com
   pelo menos 1 m de comprimento, 30 cm de altura e no máximo 40 cm de espessura —, da base da
   mais baixa ao topo da mais alta; planta, luminária, truss, anel suspenso, coluna e balcão não
-  contam (sem nenhuma parede achada, usa o topo de tudo e avisa). Largura e profundidade vêm do
-  envelope, que é o do
-  que está dentro do quadro da cena — não puxa os outros espaços do arquivo, o piso geral do
-  pavilhão nem as pranchas do Mapa de Artes (grupo KV). As cotas só existem durante a gravação:
-  o modelo não muda. Peças soltas (faces sem grupo ou componente) não entram no envelope
+  contam (sem nenhuma parede achada, usa o topo de tudo e avisa). **Largura e profundidade vêm do
+  piso do estande** (o m² do orçamento): a laje do piso — até 35 cm de altura, lados de pelo menos
+  1 m, ou várias peças de piso no mesmo nível lado a lado — dentro do quadro da cena; o que passa
+  do piso (jardineira, painel, truss) não conta, nem o piso geral do pavilhão, os outros espaços do
+  arquivo ou as pranchas do Mapa de Artes (grupo KV). Sem piso achado, usa o envelope de tudo que
+  está no quadro e avisa. As cotas só existem durante a gravação: o modelo não muda. Peças soltas
+  (faces sem grupo ou componente) não entram na leitura
 - Restaura as configurações originais do modelo ao final
 
 ### Logos — tratamento de imagem

@@ -1,8 +1,12 @@
 {
-    "versao": "2.8.1",
-    "rbz": "https://raw.githubusercontent.com/tatazera/vibe-coding/main/STAND1_EVA/STAND1_EVA_v2.8.1.rbz",
-    "notas": "ISO com cotas: a altura total passa a vir das paredes e testeiras (placas verticais, da base ao topo), e não do topo de tudo no quadro. Planta, luminária, truss e coluna mais altos não mudam mais a cota. Sem nenhuma parede achada, usa o topo de tudo e avisa.",
+    "versao": "2.8.2",
+    "rbz": "https://raw.githubusercontent.com/tatazera/vibe-coding/main/STAND1_EVA/STAND1_EVA_v2.8.2.rbz",
+    "notas": "ISO com cotas: largura e profundidade passam a vir do piso do estande (o m² do orçamento), e não de tudo que está no quadro. Corte automático: margem medida na resolução final, sem a margem torta nas imagens com cotas.",
     "historico": [
+        {
+            "versao": "2.8.2",
+            "notas": "ISO com cotas: largura e profundidade passam a vir do piso do estande (o m² do orçamento), e não de tudo que está no quadro. Corte automático: margem medida na resolução final, sem a margem torta nas imagens com cotas."
+        },
         {
             "versao": "2.8.1",
             "notas": "ISO com cotas: a altura total passa a vir das paredes e testeiras (placas verticais, da base ao topo), e não do topo de tudo no quadro. Planta, luminária, truss e coluna mais altos não mudam mais a cota. Sem nenhuma parede achada, usa o topo de tudo e avisa."

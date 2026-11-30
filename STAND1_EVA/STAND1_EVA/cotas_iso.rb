@@ -6,8 +6,9 @@
 # numa operação que é desfeita logo depois de gravar a imagem: o modelo não muda.
 #
 # O que é cotado (só o envelope, para não poluir):
-#   • largura e profundidade nas DUAS arestas do piso que a câmera vê na frente, afastadas
-#     do estande;
+#   • largura e profundidade nas DUAS arestas do PISO DO ESTANDE que a câmera vê na frente,
+#     afastadas dele (é o piso que dá o m² do orçamento: o que passa dele — jardineira,
+#     painel, truss — não conta);
 #   • altura total na quina mais à esquerda da imagem. A altura vem das PAREDES E TESTEIRAS
 #     (o que o orçamento usa), reconhecidas pela forma e pelas arestas de cada peça — não do
 #     topo de tudo que está no quadro (planta, luminária, truss e anel suspenso não contam).
@@ -34,6 +35,12 @@ module STAND1
       PAREDE_COMP_ESP   = 3.0                 # comprimento >= 3 × espessura
       PAREDE_ALT_ESP    = 1.5                 # altura >= 1,5 × espessura (barra horizontal não é parede)
       PAREDE_VERTICAL   = 0.9                 # eixo "vertical" da peça: cos com o Z >= 0,9
+
+      # Piso = laje: altura <= 35 cm e os dois lados >= 1 m. O piso geral do pavilhão (muito
+      # maior que o quadro da cena) fica de fora.
+      PISO_ALT_MAX_M  = 0.35
+      PISO_LADO_MIN_M = 1.0
+      PISO_JUNTA_M    = 0.05                  # peças de piso no mesmo nível, lado a lado
 
       M = 1.0 / 0.0254                        # 1 m em polegadas
 
@@ -140,6 +147,84 @@ module STAND1
           comp >= PAREDE_COMP_ESP * esp && h >= PAREDE_ALT_ESP * esp
       end
 
+      # ── Piso do estande ──────────────────────────────────────────────────────
+
+      def self.piso?(eixos)
+        info = eixos.map do |v|
+          len = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+          [len, len < 1e-9 ? nil : v[2].abs / len]
+        end
+        ord = info.sort_by(&:first)
+        fino, b, c = ord
+        return false unless fino[0] <= PISO_ALT_MAX_M * M && b[0] >= PISO_LADO_MIN_M * M
+        # o lado fino tem de ser o vertical; laje sem espessura (len 0): os outros dois são horizontais
+        fino[1].nil? ? [b[1], c[1]].all? { |cs| cs.nil? || cs <= 0.2 } : fino[1] >= PAREDE_VERTICAL
+      end
+
+      # { min: [x, y], max: [x, y], z: topo } do piso do estande no quadro da cena, ou nil.
+      def self.piso(model, view, avisos, nome)
+        cam  = view.camera
+        area = Planta.area_visivel(cam, view)
+        return nil unless area
+        fr     = Planta.frame(cam)
+        estado = Planta.novo_estado
+        cand   = []
+        varrer_pisos(model.entities, Geom::Transformation.new, fr, area, estado, cand)
+        avisos << "#{nome}: modelo muito pesado — leitura do piso interrompida." if estado[:estourou]
+        return nil if cand.empty?
+        base = cand.max_by { |c| c[:area] }
+        grupo = [base]
+        # peças de piso no mesmo nível encostadas no maior (piso feito em partes)
+        loop do
+          novo = cand.find do |c|
+            next false if grupo.include?(c) || (c[:z] - base[:z]).abs > 0.02 * M
+            j = PISO_JUNTA_M * M
+            xmin = grupo.map { |g| g[:xmin] }.min; xmax = grupo.map { |g| g[:xmax] }.max
+            ymin = grupo.map { |g| g[:ymin] }.min; ymax = grupo.map { |g| g[:ymax] }.max
+            c[:xmin] <= xmax + j && c[:xmax] >= xmin - j && c[:ymin] <= ymax + j && c[:ymax] >= ymin - j
+          end
+          break unless novo
+          grupo << novo
+        end
+        { min: [grupo.map { |g| g[:xmin] }.min, grupo.map { |g| g[:ymin] }.min],
+          max: [grupo.map { |g| g[:xmax] }.max, grupo.map { |g| g[:ymax] }.max],
+          z: base[:z] }
+      end
+
+      def self.varrer_pisos(ents, tr, fr, area, estado, cand)
+        aw = area[:umax] - area[:umin]
+        ah = area[:vmax] - area[:vmin]
+        ents.each do |e|
+          next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
+          return if Planta.livre_estourou?(estado)
+          next unless Planta.visivel?(e)
+          next if Planta.ignorada?(e)
+          next if descartar?(e)
+          etr  = tr * e.transformation
+          defn = e.definition
+          bb   = defn.bounds
+          next if bb.empty?
+          pts = (0..7).map { |i| bb.corner(i).transform(etr) }
+          next if Planta.fora_do_quadro?(pts, fr, area)      # outro espaço do arquivo
+          c0 = bb.corner(0).transform(etr)
+          eixos = [1, 2, 4].map { |i| q = bb.corner(i).transform(etr); [q.x - c0.x, q.y - c0.y, q.z - c0.z] }
+          if piso?(eixos)
+            us = []; vs = []
+            pts.each { |q| u, v = Planta.proj(q, fr); us << u; vs << v }
+            # piso geral do pavilhão: maior que o quadro da cena
+            next if (us.max - us.min) > GRANDE_VEZES * aw || (vs.max - vs.min) > GRANDE_VEZES * ah
+            xs = pts.map(&:x); ys = pts.map(&:y)
+            cand << { xmin: xs.min, xmax: xs.max, ymin: ys.min, ymax: ys.max, z: pts.map(&:z).max,
+                      area: (xs.max - xs.min) * (ys.max - ys.min) }
+          else
+            maior = eixos.map { |v| Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) }.max
+            next if maior < PISO_LADO_MIN_M * M
+            filhos = e.is_a?(Sketchup::Group) ? e.entities : defn.entities
+            varrer_pisos(filhos, etr, fr, area, estado, cand)
+          end
+        end
+      end
+
       # { zmin:, zmax:, n: } das paredes/testeiras no quadro da cena (base mais baixa, topo mais alto).
       def self.alturas(model, view, avisos, nome)
         cam  = view.camera
@@ -233,6 +318,15 @@ module STAND1
         fr  = Planta.frame(cam)
         d   = cam.direction
         mn  = box[:min]; mx = box[:max]
+        # Largura e profundidade: o PISO do estande (o m² do orçamento), não tudo que está no
+        # quadro. Sem piso achado, cai no envelope e avisa.
+        pi = piso(model, view, avisos, nome)
+        if pi
+          mn = Geom::Point3d.new(pi[:min][0], pi[:min][1], pi[:z])
+          mx = Geom::Point3d.new(pi[:max][0], pi[:max][1], [mx.z, pi[:z]].max)
+        else
+          avisos << "#{nome}: piso do estande não encontrado — largura e profundidade pelo envelope de tudo que está no quadro."
+        end
         alt = alturas(model, view, avisos, nome)
         alt_z = alt ? [alt[:zmin], alt[:zmax]] : nil
         avisos << "#{nome}: nenhuma parede/testeira achada no quadro — a altura da ISO é o topo de tudo que está nele." unless alt
