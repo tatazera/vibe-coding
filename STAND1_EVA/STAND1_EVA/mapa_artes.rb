@@ -1151,7 +1151,7 @@ module STAND1
           { item: it, f: f, w: it[:peca][:w] + f[:esq] + f[:dir], h: it[:peca][:h] + f[:topo] + f[:base] }
         end
         th  = 2.4 * lbl
-        tbl = th + 1.6 * lbl           # bloco do título
+        tbl = 0.0                      # sem título na prancha: o nome e a revisão vão só no PDF
         mg  = 2.0 * lbl
         largo = slots.map { |s| s[:w] }.max
         total = slots.sum { |s| s[:w] }
@@ -1462,10 +1462,9 @@ module STAND1
 
       # Título e rótulo de revisão. Sem fundo nem retângulo: a prancha é só o que importa, para
       # exportar com fundo transparente e editar no Canva. O enquadramento 16:9 é da cena.
-      def self.desenhar_moldura(e, lay)
-        t = lay[:titulo]; r = lay[:rev]
-        texto(e, t[:texto], t[:x], t[:z], t[:h])
-        texto(e, r[:texto], r[:x], r[:z], r[:h])
+      # Sem título nem rótulo de revisão na cena: o nome "ARTES - AMBIENTE" fica no nome da
+      # cena (controle de exportação) e o título e a REV saem só no PDF.
+      def self.desenhar_moldura(_e, _lay)
       end
 
       # Cena 16:9 enquadrando a prancha (câmera paralela, vista Frente). Se a cena já
