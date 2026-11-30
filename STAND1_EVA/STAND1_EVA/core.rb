@@ -495,9 +495,10 @@ module STAND1
       path = UI.savepanel('Salvar prompts', '', default)
       return unless path
       path += '.txt' unless path.downcase.end_with?('.txt')
-      body = items.map do |it|
-        "=== #{it['scene']} ===\n#{it['prompt']}\n"
-      end.join("\n")
+      separador = '-' * 60 + "\n"
+      cabeca = "PROMPTS EVA - #{items.size} cena(s)\n" + '=' * 60 + "\n\n"
+      corpo = items.map { |it| "=== #{it['scene']} ===\n#{it['prompt']}\n" }.join("\n" + separador + "\n")
+      body = cabeca + corpo
       File.open(path, 'w:UTF-8') { |f| f.write(body) }
       @dialog.execute_script("window.promptsTxtDone(#{path.to_json})")
     rescue => e

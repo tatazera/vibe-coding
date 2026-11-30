@@ -821,8 +821,6 @@
     <div class="scenes-actions">
       <button class="btn-small" onclick="markAll('r')">Marcar todas</button>
       <button class="btn-small" onclick="unmarkAll('r')">Desmarcar todas</button>
-      <button class="btn-small" onclick="refreshScenes()" title="Reler as cenas do SketchUp">↻ Atualizar</button>
-      <button class="btn-small" onclick="requestThumbs()" title="Gerar miniaturas das cenas">🖼 Miniaturas</button>
     </div>
     <div class="scenes-list" id="rScenesList">
       <div class="empty-scenes">Carregando cenas...</div>
@@ -887,9 +885,8 @@
 </div>
 
 <footer>
-  <div class="status" id="statusR">Clique numa cena para editar · marque as cenas para copiar vários prompts.</div>
+  <div class="status" id="statusR">Marque as cenas para ver o prompt de cada uma · Copiar em cada card.</div>
   <button class="btn-small" onclick="savePromptsTxt()">Salvar .txt</button>
-  <button class="btn-export" id="btnBuild" onclick="copyAllPrompts()" disabled>Copiar marcadas</button>
 </footer>
 </div><!-- /content-render -->
 
@@ -2285,10 +2282,17 @@
       .split('\n').map(function(c){ return c.trim(); }).filter(function(c){ return c !== ''; });
   }
 
-  // Cenas que precisam de prompt: as marcadas + a que está em edição.
+  // Cenas do painel de prompts: as marcadas, na ordem da lista. Se nenhuma estiver
+  // marcada, a que está em edição (para ver o prompt sem precisar marcar).
+  function shownScenes() {
+    var marcadas = scenes.filter(function(sc, i) { return st.r.sel[i]; });
+    if (marcadas.length) return marcadas;
+    var ed = sceneBySid(curSid);
+    return ed ? [ed] : [];
+  }
+
   function wantedScenes() {
-    return scenes.filter(function(sc, i) { return st.r.sel[i] || sc.sid === curSid; })
-                 .map(function(sc) { return sc.name; });
+    return shownScenes().map(function(sc) { return sc.name; });
   }
 
   function requestBuild() {
@@ -2306,25 +2310,31 @@
     paintPrompt();
   };
 
-  // Card do prompt da cena em edição.
+  // Um card por cena do painel de prompts, cada um com o seu Copiar.
   function paintPrompt() {
     var out = document.getElementById('promptsOutput');
-    var sc  = sceneBySid(curSid);
-    var txt = sc ? promptByName[sc.name] : '';
-    if (!sc) { out.innerHTML = '<div class="empty-scenes">Clique numa cena da lista.</div>'; return; }
+    var lista = shownScenes();
     out.innerHTML = '';
-    var card = document.createElement('div'); card.className = 'prompt-card';
-    var head = document.createElement('div'); head.className = 'prompt-head';
-    var nm   = document.createElement('span'); nm.className = 'prompt-scene'; nm.textContent = sc.name;
-    var btn  = document.createElement('button'); btn.className = 'btn-copy'; btn.textContent = 'Copiar';
-    var pre  = document.createElement('pre'); pre.className = 'prompt-text'; pre.title = 'Clique para copiar';
-    pre.textContent = txt || 'Gerando...';
-    var copy = function() { if (txt) copyText(txt, 'Prompt "' + sc.name + '" copiado!'); };
-    btn.addEventListener('click', copy);
-    pre.addEventListener('click', copy);
-    head.appendChild(nm); head.appendChild(btn);
-    card.appendChild(head); card.appendChild(pre);
-    out.appendChild(card);
+    if (!lista.length) {
+      out.innerHTML = '<div class="empty-scenes">Marque uma cena da lista para ver o prompt.</div>';
+      return;
+    }
+    lista.forEach(function(sc) {
+      var txt  = promptByName[sc.name] || '';
+      var card = document.createElement('div'); card.className = 'prompt-card';
+      card.style.marginBottom = '10px';
+      var head = document.createElement('div'); head.className = 'prompt-head';
+      var nm   = document.createElement('span'); nm.className = 'prompt-scene'; nm.textContent = sc.name;
+      var btn  = document.createElement('button'); btn.className = 'btn-copy'; btn.textContent = 'Copiar';
+      var pre  = document.createElement('pre'); pre.className = 'prompt-text'; pre.title = 'Clique para copiar';
+      pre.textContent = txt || 'Gerando...';
+      var copy = function() { if (txt) copyText(txt, 'Prompt "' + sc.name + '" copiado!'); };
+      btn.addEventListener('click', copy);
+      pre.addEventListener('click', copy);
+      head.appendChild(nm); head.appendChild(btn);
+      card.appendChild(head); card.appendChild(pre);
+      out.appendChild(card);
+    });
   }
 
   function copyText(text, okMsg) {
@@ -2335,23 +2345,15 @@
     document.body.removeChild(ta);
   }
 
-  // Prompts das cenas marcadas, na ordem da lista.
+  // Prompts que aparecem no painel (as cenas mostradas, na ordem da lista).
   function checkedPrompts() {
-    return scenes.filter(function(sc, i) { return st.r.sel[i] && promptByName[sc.name]; })
-                 .map(function(sc) { return { scene: sc.name, prompt: promptByName[sc.name] }; });
-  }
-
-  function copyAllPrompts() {
-    var list = checkedPrompts();
-    if (!list.length) { setStatusR('Marque ao menos uma cena.', 'error'); return; }
-    var text = list.length === 1 ? list[0].prompt
-             : list.map(function(p){ return '=== ' + p.scene + ' ===\n' + p.prompt; }).join('\n\n');
-    copyText(text, list.length + ' prompt(s) copiado(s)!');
+    return shownScenes().filter(function(sc) { return promptByName[sc.name]; })
+                        .map(function(sc) { return { scene: sc.name, prompt: promptByName[sc.name] }; });
   }
 
   function savePromptsTxt() {
     var list = checkedPrompts();
-    if (!list.length) { setStatusR('Marque ao menos uma cena para salvar.', 'error'); return; }
+    if (!list.length) { setStatusR('Não há prompt para salvar. Marque uma cena.', 'error'); return; }
     su('export_prompts_txt', JSON.stringify({ prompts: list, name: 'prompts_EVA' }));
   }
 
@@ -2368,10 +2370,8 @@
   // ── Botões / status / progresso ─────────────────────────────────────────────
   function refreshButtons(p) {
     if (p === 'r') {
-      var anyR = getSelected('r').length > 0;
-      var b = document.getElementById('btnBuild');
-      if (b) b.disabled = !anyR;
-      scheduleBuild(); // a seleção mudou: refaz os prompts das marcadas
+      paintPrompt();   // a seleção mudou: o card sai ou entra na hora
+      scheduleBuild(); // e os prompts que faltam são gerados
       return;
     }
     var any = getSelected('p').length > 0;
