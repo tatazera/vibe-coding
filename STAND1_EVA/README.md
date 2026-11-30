@@ -47,7 +47,12 @@ A câmera e a geometria vêm da imagem: o texto não descreve ângulo nem o esta
   dois arquivos: `NOME.png` e `NOME - cotas.png`. As cotas são **nativas do SketchUp** (herdam o
   estilo e a cor de cotas do seu modelo; o EVA pede o vinho e os pontos nas pontas quando a
   versão do SketchUp deixa): largura e profundidade nas **duas arestas do piso que a câmera vê na
-  frente**, afastadas do estande, e a **altura total** na quina mais à esquerda. O envelope é o do
+  frente**, afastadas do estande, e a **altura total** na quina mais à esquerda. A altura (a que o
+  orçamento usa) vem das **paredes e testeiras**, reconhecidas pela forma — placa vertical com
+  pelo menos 1 m de comprimento, 30 cm de altura e no máximo 40 cm de espessura —, da base da
+  mais baixa ao topo da mais alta; planta, luminária, truss, anel suspenso, coluna e balcão não
+  contam (sem nenhuma parede achada, usa o topo de tudo e avisa). Largura e profundidade vêm do
+  envelope, que é o do
   que está dentro do quadro da cena — não puxa os outros espaços do arquivo, o piso geral do
   pavilhão nem as pranchas do Mapa de Artes (grupo KV). As cotas só existem durante a gravação:
   o modelo não muda. Peças soltas (faces sem grupo ou componente) não entram no envelope

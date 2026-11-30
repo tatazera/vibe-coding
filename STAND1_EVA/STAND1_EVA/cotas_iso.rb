@@ -8,7 +8,9 @@
 # O que é cotado (só o envelope, para não poluir):
 #   • largura e profundidade nas DUAS arestas do piso que a câmera vê na frente, afastadas
 #     do estande;
-#   • altura total na quina mais à esquerda da imagem.
+#   • altura total na quina mais à esquerda da imagem. A altura vem das PAREDES E TESTEIRAS
+#     (o que o orçamento usa), reconhecidas pela forma e pelas arestas de cada peça — não do
+#     topo de tudo que está no quadro (planta, luminária, truss e anel suspenso não contam).
 #
 # O envelope é o do que está dentro do QUADRO da cena (não o arquivo todo): num arquivo com
 # vários espaços 3D não puxa os vizinhos, nem o piso geral do pavilhão, nem as pranchas do
@@ -24,6 +26,14 @@ module STAND1
       OFFSET_FRACAO = 0.15                    # do lado maior do estande
       GRANDE_VEZES  = 1.25                    # peça maior que o quadro × isto: abre e olha dentro
       EXCLUIR_TAGS  = %w[KV OCULTAR OCULTO].freeze
+
+      # Parede / testeira = placa vertical: comprimento, altura e espessura da caixa da peça.
+      PAREDE_COMP_MIN_M = 1.0                 # comprimento mínimo
+      PAREDE_ALT_MIN_M  = 0.30                # altura mínima (a testeira de 70 cm entra)
+      PAREDE_ESP_MAX_M  = 0.40                # espessura máxima
+      PAREDE_COMP_ESP   = 3.0                 # comprimento >= 3 × espessura
+      PAREDE_ALT_ESP    = 1.5                 # altura >= 1,5 × espessura (barra horizontal não é parede)
+      PAREDE_VERTICAL   = 0.9                 # eixo "vertical" da peça: cos com o Z >= 0,9
 
       M = 1.0 / 0.0254                        # 1 m em polegadas
 
@@ -112,15 +122,76 @@ module STAND1
         end
       end
 
+      # ── Altura geral: paredes e testeiras ────────────────────────────────────
+
+      # eixos: 3 arestas da caixa da peça no mundo ([x, y, z] em polegadas).
+      def self.parede?(eixos)
+        info = eixos.map do |v|
+          len = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+          [len, len < 1e-9 ? 0.0 : v[2].abs / len]
+        end
+        vert = info.max_by { |_len, cos| cos }
+        return false if vert[1] < PAREDE_VERTICAL            # peça deitada ou inclinada
+        h = vert[0]
+        horiz = info.reject { |i| i.equal?(vert) }.map(&:first).sort
+        esp, comp = horiz[0], horiz[1]
+        return false unless horiz.size == 2
+        comp >= PAREDE_COMP_MIN_M * M && h >= PAREDE_ALT_MIN_M * M && esp <= PAREDE_ESP_MAX_M * M &&
+          comp >= PAREDE_COMP_ESP * esp && h >= PAREDE_ALT_ESP * esp
+      end
+
+      # { zmin:, zmax:, n: } das paredes/testeiras no quadro da cena (base mais baixa, topo mais alto).
+      def self.alturas(model, view, avisos, nome)
+        cam  = view.camera
+        area = Planta.area_visivel(cam, view)
+        return nil unless area
+        fr     = Planta.frame(cam)
+        estado = Planta.novo_estado
+        acc    = { zmin: nil, zmax: nil, n: 0 }
+        varrer_paredes(model.entities, Geom::Transformation.new, fr, area, estado, acc)
+        avisos << "#{nome}: modelo muito pesado — leitura das paredes interrompida (altura pode estar incompleta)." if estado[:estourou]
+        acc[:zmin] ? acc : nil
+      end
+
+      def self.varrer_paredes(ents, tr, fr, area, estado, acc)
+        ents.each do |e|
+          next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
+          return if Planta.livre_estourou?(estado)
+          next unless Planta.visivel?(e)
+          next if Planta.ignorada?(e)
+          next if descartar?(e)
+          etr  = tr * e.transformation
+          defn = e.definition
+          bb   = defn.bounds
+          next if bb.empty?
+          pts = (0..7).map { |i| bb.corner(i).transform(etr) }
+          next if Planta.fora_do_quadro?(pts, fr, area)      # outro espaço do arquivo
+          c0 = bb.corner(0).transform(etr)
+          eixos = [1, 2, 4].map { |i| q = bb.corner(i).transform(etr); [q.x - c0.x, q.y - c0.y, q.z - c0.z] }
+          if parede?(eixos)
+            zs = pts.map(&:z)
+            acc[:zmin] = acc[:zmin] ? [acc[:zmin], zs.min].min : zs.min
+            acc[:zmax] = acc[:zmax] ? [acc[:zmax], zs.max].max : zs.max
+            acc[:n] += 1
+          else
+            maior = eixos.map { |v| Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) }.max
+            next if maior < PAREDE_COMP_MIN_M * M            # não cabe uma parede dentro
+            filhos = e.is_a?(Sketchup::Group) ? e.entities : defn.entities
+            varrer_paredes(filhos, etr, fr, area, estado, acc)
+          end
+        end
+      end
+
       # ── Posições das cotas (puro: testável sem o SketchUp) ───────────────────
 
       # mn, mx: cantos do envelope [x, y, z] em polegadas. d: direção do olhar [x, y, z].
       # u_de: lambda [x, y, z] -> posição horizontal na tela (esquerda < direita).
       # Devolve { larg:, prof:, alt: } com { a:, b:, off: } ([x,y,z] e vetor de afastamento).
-      def self.posicoes(mn, mx, d, u_de)
+      def self.posicoes(mn, mx, d, u_de, alt_z = nil)
         off_m  = [[[mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]].max / M * OFFSET_FRACAO, OFFSET_MIN_M].max, OFFSET_MAX_M].min
         off    = off_m * M
         z0     = mn[2]
+        za, zb = alt_z || [mn[2], mx[2]]        # altura: paredes/testeiras (ou, sem elas, tudo)
         cantos = [[mn[0], mn[1]], [mx[0], mn[1]], [mx[0], mx[1]], [mn[0], mx[1]]]
 
         # canto do piso mais perto da câmera (menor projeção na direção do olhar)
@@ -142,7 +213,7 @@ module STAND1
         {
           larg: { a: [fx, fy, z0], b: [ax, fy, z0], off: [0.0, oy * off, 0.0], valor: (mx[0] - mn[0]).abs },
           prof: { a: [fx, fy, z0], b: [fx, ay, z0], off: [ox * off, 0.0, 0.0], valor: (mx[1] - mn[1]).abs },
-          alt:  { a: [lx, ly, z0], b: [lx, ly, mx[2]], off: off_alt, valor: (mx[2] - mn[2]).abs }
+          alt:  { a: [lx, ly, za], b: [lx, ly, zb], off: off_alt, valor: (zb - za).abs }
         }
       end
 
@@ -162,8 +233,11 @@ module STAND1
         fr  = Planta.frame(cam)
         d   = cam.direction
         mn  = box[:min]; mx = box[:max]
+        alt = alturas(model, view, avisos, nome)
+        alt_z = alt ? [alt[:zmin], alt[:zmax]] : nil
+        avisos << "#{nome}: nenhuma parede/testeira achada no quadro — a altura da ISO é o topo de tudo que está nele." unless alt
         pos = posicoes([mn.x, mn.y, mn.z], [mx.x, mx.y, mx.z], [d.x, d.y, d.z],
-                       ->(p) { Planta.proj(Geom::Point3d.new(*p), fr)[0] })
+                       ->(p) { Planta.proj(Geom::Point3d.new(*p), fr)[0] }, alt_z)
 
         ents = model.entities
         pos.each_value do |c|

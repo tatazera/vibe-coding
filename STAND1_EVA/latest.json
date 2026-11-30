@@ -1,8 +1,12 @@
 {
-    "versao": "2.8.0",
-    "rbz": "https://raw.githubusercontent.com/tatazera/vibe-coding/main/STAND1_EVA/STAND1_EVA_v2.8.0.rbz",
-    "notas": "Apresentação: corte automático de ISO e planta (margem igual nos quatro lados, 3% ajustável, sem passar do quadro da cena). Nova opção Gerar também a ISO com cotas: sai um segundo arquivo \"- cotas\" com largura, profundidade e altura total do estande, em cotas nativas do SketchUp.",
+    "versao": "2.8.1",
+    "rbz": "https://raw.githubusercontent.com/tatazera/vibe-coding/main/STAND1_EVA/STAND1_EVA_v2.8.1.rbz",
+    "notas": "ISO com cotas: a altura total passa a vir das paredes e testeiras (placas verticais, da base ao topo), e não do topo de tudo no quadro. Planta, luminária, truss e coluna mais altos não mudam mais a cota. Sem nenhuma parede achada, usa o topo de tudo e avisa.",
     "historico": [
+        {
+            "versao": "2.8.1",
+            "notas": "ISO com cotas: a altura total passa a vir das paredes e testeiras (placas verticais, da base ao topo), e não do topo de tudo no quadro. Planta, luminária, truss e coluna mais altos não mudam mais a cota. Sem nenhuma parede achada, usa o topo de tudo e avisa."
+        },
         {
             "versao": "2.8.0",
             "notas": "Apresentação: corte automático de ISO e planta (margem igual nos quatro lados, 3% ajustável, sem passar do quadro da cena). Nova opção Gerar também a ISO com cotas: sai um segundo arquivo \"- cotas\" com largura, profundidade e altura total do estande, em cotas nativas do SketchUp."
