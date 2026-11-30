@@ -1,8 +1,12 @@
 {
-    "versao": "2.7.3",
-    "rbz": "https://raw.githubusercontent.com/tatazera/vibe-coding/main/STAND1_EVA/STAND1_EVA_v2.7.3.rbz",
-    "notas": "Mapa de Artes: etiqueta só com o nome dado no plugin e a quantidade (a medida está nas cotas), em fonte Barlow. Nova opção Seccionado para painel modulado (parede de vidro): uma peça com a medida total, cada seção no lugar e cotas seção por seção. Render IA: um prompt por cena marcada, cada um com seu Copiar; Salvar .txt gera um arquivo geral.",
+    "versao": "2.7.4",
+    "rbz": "https://raw.githubusercontent.com/tatazera/vibe-coding/main/STAND1_EVA/STAND1_EVA_v2.7.4.rbz",
+    "notas": "Mapa de Artes: a prancha no SketchUp fica só com as peças e as cotas (sem o título ARTES - AMBIENTE nem a REV); esses textos continuam no PDF, e o nome da cena segue como controle de exportação.",
     "historico": [
+        {
+            "versao": "2.7.4",
+            "notas": "Mapa de Artes: a prancha no SketchUp fica só com as peças e as cotas (sem o título ARTES - AMBIENTE nem a REV); esses textos continuam no PDF, e o nome da cena segue como controle de exportação."
+        },
         {
             "versao": "2.7.3",
             "notas": "Mapa de Artes: etiqueta só com o nome dado no plugin e a quantidade (a medida está nas cotas), em fonte Barlow. Nova opção Seccionado para painel modulado (parede de vidro): uma peça com a medida total, cada seção no lugar e cotas seção por seção. Render IA: um prompt por cena marcada, cada um com seu Copiar; Salvar .txt gera um arquivo geral."
