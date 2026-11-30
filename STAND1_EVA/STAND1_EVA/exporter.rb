@@ -131,6 +131,7 @@ module STAND1
           replace:    config[:replace],
           planta:     Planta.normalizar_cfg(config[:planta]),
           corte:      config.key?(:corte) ? !!config[:corte] : true,
+          cotas_iso:  !!config[:cotas_iso],
           corte_pct:  [[(config[:corte_pct] || CORTE_PCT).to_f, 0.0].max, 20.0].min,
           ia:         ia,
           ia_chaves:  ia_info ? ia_info[:chaves] : [],
@@ -166,7 +167,7 @@ module STAND1
           out_w, out_h = fit_resolution(s[:view], larg, s[:resolution][:height] || 2160)
 
           # ISO e planta: a câmera é reenquadrada no desenho só para gravar e volta depois.
-          gravar = lambda do
+          gravar_em = lambda do |destino|
             w, h = out_w, out_h
             cam_cena = corte_auto?(s, s[:view]) ? clonar_camera(s[:view].camera) : nil
             begin
@@ -179,7 +180,7 @@ module STAND1
                   s[:avisos] << "#{page.name}: corte automático não aplicado (nada desenhado no quadro) — exportada como está."
                 end
               end
-              s[:view].write_image(filename:    path,
+              s[:view].write_image(filename:    destino,
                                    width:       w,
                                    height:      h,
                                    antialias:   true,
@@ -188,8 +189,14 @@ module STAND1
               s[:view].camera = cam_cena if cam_cena
             end
           end
+          gravar = lambda { gravar_em.call(path) }
           planta_na_cena(s, page, gravar)
           s[:exported] << page.name
+          # ISO: além da limpa, a versão com as cotas do estande (mesmo enquadramento de câmera)
+          if s[:cotas_iso] && Planta.tipo_camera(s[:view].camera)[:tipo] == :iso
+            CotasIso.com_cotas(s[:model], s[:view], s[:avisos], page.name) { gravar_em.call(caminho_cotas(path)) }
+            s[:exported] << "#{page.name} (cotas)"
+          end
         rescue => e
           erro = e.message
           s[:failed] << { name: page.name, error: e.message }
@@ -238,6 +245,12 @@ module STAND1
       # Com uma cena só e um arquivo escolhido para substituir, grava por cima
       # dele (o formato segue a extensão: .jpg sai JPEG). Com várias cenas cada
       # uma grava com o próprio nome — um arquivo só não comporta várias cenas.
+      # NOME.png -> NOME - cotas.png
+      def self.caminho_cotas(path)
+        ext = File.extname(path)
+        "#{path[0...-ext.length]} - cotas#{ext}"
+      end
+
       def self.caminho_saida(s, page)
         alvo = s[:replace].to_s
         if !alvo.empty? && s[:pages].length == 1

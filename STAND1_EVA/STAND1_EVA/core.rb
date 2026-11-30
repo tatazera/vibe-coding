@@ -12,6 +12,7 @@ require_relative 'prompt_builder'
 require_relative 'autoupdate'
 require_relative 'mapa_artes'
 require_relative 'planta'
+require_relative 'cotas_iso'
 
 module STAND1
   module EVA

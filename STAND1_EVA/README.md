@@ -43,6 +43,14 @@ A câmera e a geometria vêm da imagem: o texto não descreve ângulo nem o esta
   cotas e textos) com a mesma margem nos quatro lados (padrão 3% do lado maior, ajustável) — o
   corte que era feito à mão. Só em câmera paralela; vistas e renders saem como a cena está, e o
   corte nunca passa do quadro da cena. A resolução escolhida vale para o lado maior da imagem
+- **ISO com cotas:** marque **Gerar também a ISO com cotas** e cada ISO (câmera paralela) sai em
+  dois arquivos: `NOME.png` e `NOME - cotas.png`. As cotas são **nativas do SketchUp** (herdam o
+  estilo e a cor de cotas do seu modelo; o EVA pede o vinho e os pontos nas pontas quando a
+  versão do SketchUp deixa): largura e profundidade nas **duas arestas do piso que a câmera vê na
+  frente**, afastadas do estande, e a **altura total** na quina mais à esquerda. O envelope é o do
+  que está dentro do quadro da cena — não puxa os outros espaços do arquivo, o piso geral do
+  pavilhão nem as pranchas do Mapa de Artes (grupo KV). As cotas só existem durante a gravação:
+  o modelo não muda. Peças soltas (faces sem grupo ou componente) não entram no envelope
 - Restaura as configurações originais do modelo ao final
 
 ### Logos — tratamento de imagem
