@@ -60,7 +60,10 @@ Você marca a arte; o EVA mede, cota, diagrama e acompanha as mudanças do proje
   vale para uma frase em PVC com várias letras (que não vira uma peça por letra), peças curvas,
   letras extrudadas (só a face da frente entra) e PNGs. Para uma peça com recorte (porta, nicho),
   as cotas em corrente continuam. **Faces soltas** que se encostam formam uma peça; marque
-  **Peça única** para juntar TUDO o que está selecionado numa peça só (caixa do conjunto)
+  **Peça única** para juntar TUDO o que está selecionado numa peça só (caixa do conjunto).
+  Marque **Seccionado** para painel modulado (ex.: parede de vidro em octanorm com a arte
+  passando pelos vidros): vira uma peça com a medida total, cada seção é desenhada no lugar
+  com o vão dos montantes e as cotas em corrente mostram seção por seção e cada montante
 - **Ambientes:** você cria e nomeia (barra lateral) e **renomeia quando quiser**: lápis ✎ em cada
   ambiente, botão **✎ Renomear** no título, ou clique no nome do ambiente que já está ativo (Enter
   confirma, Esc cancela). Tudo que adicionar entra no ambiente ativo, e é
@@ -89,8 +92,11 @@ Você marca a arte; o EVA mede, cota, diagrama e acompanha as mudanças do proje
 - **Gerar:** uma **prancha 16:9 por ambiente** no grupo "KV - Mapa de Artes" (tag KV), à esquerda do
   modelo, **sem fundo nem retângulo** (exporte com fundo transparente e edite no Canva): título
   "ARTES - AMBIENTE" e rótulo da revisão, cada peça de frente com largura no topo,
-  altura à esquerda, **cotas em corrente dos recortes** e a etiqueta *NOME – 03 und.* /
-  *material · L x A m* (+ observação e, em vermelho, o que mudou desde a revisão — opcional). As
+  altura à esquerda, **cotas em corrente dos recortes** (ou das seções, no painel seccionado,
+  com a altura total à direita) e a etiqueta *NOME – 03 und.* / *material* (sem a medida, que já
+  está nas cotas; em painel seccionado, *material · 9 seções*), em **Barlow** — a fonte do Canva
+  (instalada no Windows; sem ela, sai em Arial) (+ observação e, em vermelho, o que mudou desde a
+  revisão — opcional). As
   peças são encaixadas no enquadramento 16:9 mais justo, com texto proporcional à prancha
 - **Cores do texto:** títulos, etiquetas e rótulo de revisão em **preto**; observações e destaques
   (alteração desde a revisão, origem perdida) em **vermelho**. A cor das cotas segue o estilo de

@@ -568,7 +568,7 @@ module STAND1
         vivo = (@runtime ||= {})[rec['id']]
         g = vivo ? geometria(vivo, completo: true) : rec['ger']
         { nome: rec['nome'], material: g['material'], w: g['w'], h: g['h'], umin: 0.0, vmin: 0.0,
-          furos: g['furos'], fv: rec['fv'],
+          furos: g['furos'], fv: rec['fv'], sec: !!rec['sec'], nsec: n_secoes(rec, g),
           faces: g['faces'].map do |f|
             { ouv: f['ouv'], huv: f['huv'], map: f['map'], uv4: f['uv4'],
               mat: (f['mat'] ? (model.materials[f['mat']] rescue nil) : nil) }
@@ -807,6 +807,7 @@ module STAND1
         { id: rec['id'], amb: rec['amb'], nome: rec['nome'], qtd: rec['qtd'], fv: !!rec['fv'], obs: rec['obs'].to_s,
           w_m: (g['w'] * POL_M).round(3), h_m: (g['h'] * POL_M).round(3), furos: g['furos'], material: g['material'],
           st: rec['st'], aviso: rec['aviso'], prev: prev_de(g), modo: rec['modo'] || 'faces',
+          sec: !!rec['sec'], nsec: n_secoes(rec, g),
           dif: dif ? { tipo: dif[:tipo], itens: dif[:itens] } : nil }
       end
 
@@ -1010,7 +1011,8 @@ module STAND1
         model = Sketchup.active_model
         cfg   = parse_cfg(msg)
         est   = carregar(model)
-        pecas, = capturar_selecao(model, novo_st(false), !!cfg['junto'])
+        sec   = !!cfg['sec']
+        pecas, = capturar_selecao(model, novo_st(false), !!cfg['junto'] || sec)
         return notify('Selecione no SketchUp a face, o grupo, o componente ou a imagem da arte.', false, dlg) if pecas.empty?
         if pecas.size > SEL_MAX_PECAS
           return notify("A seleção tem #{pecas.size} peças. Selecione só a arte (face, grupo ou componente).", false, dlg)
@@ -1027,6 +1029,7 @@ module STAND1
                end
           rec = novo_registro(est, p, amb, nm, qtd, fv)
           rec['obs'] = obs
+          rec['sec'] = true if sec
           est['pecas'] << rec
           rec
         end
@@ -1044,7 +1047,7 @@ module STAND1
         est   = carregar(model)
         rec   = est['pecas'].find { |r| r['id'] == cfg['id'].to_s }
         return notify('Peça não encontrada.', false, dlg) unless rec
-        pecas, = capturar_selecao(model, novo_st(false), !!cfg['junto'])
+        pecas, = capturar_selecao(model, novo_st(false), !!cfg['junto'] || !!rec['sec'])
         return notify('Selecione no SketchUp a nova arte desta peça.', false, dlg) if pecas.empty?
         return notify("A seleção tem #{pecas.size} peças; selecione só a que substitui \"#{rec['nome']}\".", false, dlg) if pecas.size > 1
         aplicar_leitura(rec, pecas[0], 'ok', nil)
@@ -1087,6 +1090,7 @@ module STAND1
       # Cores do texto da prancha: títulos e etiquetas em PRETO; observações e destaques
       # (o que mudou, origem perdida) em VERMELHO.
       COR_TEXTO  = [0, 0, 0].freeze
+      FONTE      = 'Barlow'     # a do Canva; sem ela instalada no Windows, cai no Arial
       COR_ALERTA = [213, 0, 0].freeze
 
       LBL_MIN = 0.08 * M
@@ -1099,8 +1103,9 @@ module STAND1
 
       def self.linhas_etiqueta(item)
         p = item[:peca]
-        ["#{p[:nome]} – #{format('%02d', item[:qtd])} und.#{p[:fv] ? ' · FRENTE E VERSO' : ''}",
-         "#{p[:material]} · #{metros(p[:w])} x #{metros(p[:h])} m"]
+        l2 = p[:material].to_s
+        l2 += " · #{p[:nsec]} seções" if p[:sec] && p[:nsec].to_i > 1
+        ["#{p[:nome]} – #{format('%02d', item[:qtd])} und.#{p[:fv] ? ' · FRENTE E VERSO' : ''}", l2]
       end
 
       # Linhas da etiqueta: [{texto, h, y, cor}], y = distância do topo da etiqueta.
@@ -1112,22 +1117,27 @@ module STAND1
         ls.map { |t, h, k| y += 1.35 * h; { texto: t, h: h, y: y, cor: k } }
       end
 
+      # Cotas em corrente (recortes ou seções) ocupam a base e a esquerda da peça.
+      def self.corrente?(p)
+        p[:furos].to_i > 0 || (p[:sec] && p[:nsec].to_i > 1)
+      end
+
       def self.recuo_etiqueta(p, lbl)
-        (p[:furos] > 0 ? 0.45 * M : 0.0) + 0.5 * lbl
+        (corrente?(p) ? 0.45 * M : 0.0) + 0.5 * lbl
       end
 
       # Folgas em volta da peça: cotas à esquerda/topo/base e a etiqueta inteira.
       def self.folgas(item, labels, lbl)
         p = item[:peca]
-        esq = (p[:furos] > 0 ? 0.75 : 0.45) * M
+        esq = (corrente?(p) ? 0.75 : 0.45) * M
         if labels
           ls   = etiqueta_linhas(item, lbl)
           base = recuo_etiqueta(p, lbl) + ls.last[:y] + 0.6 * lbl
           tw   = ls.map { |l| l[:texto].size * CHAR_W * l[:h] }.max
-          dir  = [0.35 * M, tw - p[:w] + 0.3 * M].max
+          dir  = [p[:sec] ? 0.5 * M : 0.35 * M, tw - p[:w] + 0.3 * M].max
         else
-          base = p[:furos] > 0 ? 0.45 * M : 0.10 * M
-          dir  = 0.35 * M
+          base = corrente?(p) ? 0.45 * M : 0.10 * M
+          dir  = p[:sec] ? 0.5 * M : 0.35 * M
         end
         { esq: esq, topo: 0.45 * M, base: base, dir: dir }
       end
@@ -1403,7 +1413,8 @@ module STAND1
       def self.item_pdf(it)
         p = it[:peca]
         notas = (it[:notas] || []).map(&:first).reject { |t| t.to_s == it[:obs].to_s }
-        { nome: p[:nome], material: p[:material], w: metros(p[:w]), h: metros(p[:h]),
+        { nome: p[:nome], material: p[:sec] ? "#{p[:material]} · #{p[:nsec]} seções" : p[:material],
+          w: metros(p[:w]), h: metros(p[:h]),
           qtd: it[:qtd], fv: !!p[:fv], obs: it[:obs].to_s.empty? ? nil : it[:obs], notas: notas }
       end
 
@@ -1538,9 +1549,11 @@ module STAND1
         esq   = Geom::Vector3d.new(-off, 0, 0)
         baixo = Geom::Vector3d.new(0, 0, -off)
         (e.add_dimension_linear(pt.call(0, h), pt.call(w, h), cima) rescue nil)
-        us, vs = quebras_dos_furos(p)
+        us, vs = p[:sec] ? quebras_das_secoes(p) : quebras_dos_furos(p)
         if vs.size > 2
           vs.each_cons(2) { |a, b| (e.add_dimension_linear(pt.call(0, a), pt.call(0, b), esq) rescue nil) }
+          # painel seccionado: altura total à direita (a corrente fica à esquerda)
+          (e.add_dimension_linear(pt.call(w, 0), pt.call(w, h), Geom::Vector3d.new(off, 0, 0)) rescue nil) if p[:sec]
         else
           (e.add_dimension_linear(pt.call(0, 0), pt.call(0, h), esq) rescue nil)
         end
@@ -1562,6 +1575,47 @@ module STAND1
         [unicos(us), unicos(vs)]
       end
 
+      # Painel seccionado (parede de vidro em octanorm, painel modulado): cada grupo de
+      # faces que se tocam é uma seção (um vidro); o vão entre elas é o montante. As
+      # cotas em corrente mostram cada seção e cada vão; o total fica no topo e à direita.
+      def self.quebras_das_secoes(p)
+        us = [0.0, p[:w]]; vs = [0.0, p[:h]]
+        secoes(p[:faces].map { |f| f[:ouv] }).each do |u0, u1, v0, v1|
+          us << u0 - p[:umin] << u1 - p[:umin]
+          vs << v0 - p[:vmin] << v1 - p[:vmin]
+        end
+        [unicos(us), unicos(vs)]
+      end
+
+      # Contornos (u, v) -> seções [umin, umax, vmin, vmax]: faces encostadas (até ~2 mm)
+      # formam uma seção só.
+      def self.secoes(contornos)
+        cx = contornos.select { |o| o && o.size >= 3 }.map do |o|
+          us = o.map(&:first); vs = o.map(&:last)
+          [us.min, us.max, vs.min, vs.max]
+        end
+        return [] if cx.empty?
+        uf = UnionFind.new(cx.size)
+        if cx.size <= CLUSTER_MAX
+          cx.each_with_index do |a, i|
+            (i + 1...cx.size).each do |j|
+              b = cx[j]
+              uf.unir(i, j) if a[0] <= b[1] + TOL_TOQUE && b[0] <= a[1] + TOL_TOQUE &&
+                               a[2] <= b[3] + TOL_TOQUE && b[2] <= a[3] + TOL_TOQUE
+            end
+          end
+        end
+        uf.grupos.map do |idx|
+          g = idx.map { |i| cx[i] }
+          [g.map { |x| x[0] }.min, g.map { |x| x[1] }.max, g.map { |x| x[2] }.min, g.map { |x| x[3] }.max]
+        end
+      end
+
+      def self.n_secoes(rec, ger)
+        return 0 unless rec['sec']
+        secoes(ger['faces'].map { |f| f['ouv'] }).size
+      end
+
       def self.unicos(vals)
         vals.sort.each_with_object([]) { |v, acc| acc << v if acc.empty? || v - acc.last > TOL_TOQUE }
       end
@@ -1575,7 +1629,11 @@ module STAND1
       # Texto 3D no plano da prancha, legível pela vista Frente (olhando para +Y).
       def self.texto(e, txt, x, z, altura, cor = :normal)
         g = e.add_group
-        g.entities.add_3d_text(txt.to_s, TextAlignLeft, 'Arial', false, false, altura, 0.0, 0.0, true, 0.0)
+        begin
+          g.entities.add_3d_text(txt.to_s, TextAlignLeft, FONTE, false, false, altura, 0.0, 0.0, true, 0.0)
+        rescue
+          g.entities.add_3d_text(txt.to_s, TextAlignLeft, 'Arial', false, false, altura, 0.0, 0.0, true, 0.0)
+        end
         g.transform!(Geom::Transformation.rotation(ORIGIN, Geom::Vector3d.new(1, 0, 0), 90.degrees))
         g.transform!(Geom::Transformation.translation(Geom::Vector3d.new(x, 0.0, z)))
         g.name = 'texto'

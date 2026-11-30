@@ -1157,6 +1157,7 @@
               </div>
               <button type="button" class="mp-tog" id="mpFv" title="A arte é impressa dos dois lados">Frente e verso</button>
               <label class="mp-junto" title="Junta TUDO o que está selecionado numa peça só (largura total × altura máxima do conjunto). Útil para uma frase com várias letras soltas."><input type="checkbox" id="mpJunto"> Peça única</label>
+              <label class="mp-junto" title="Painel modulado (ex.: parede de vidro em octanorm): junta as seções numa peça só com a medida total, desenha cada seção no lugar com os vãos dos montantes e cota seção por seção."><input type="checkbox" id="mpSec"> Seccionado</label>
               <input type="text" class="mp-input mp-obs" id="mpObs" maxlength="140" autocomplete="off" placeholder="Observação (sai em vermelho)">
               <button class="btn-export mp-add" id="mpAdd">＋ Adicionar</button>
             </div>
@@ -1508,7 +1509,7 @@
           '<div class="mp-thumb">' + mpSvg(p.prev, p.w_m, p.h_m, 76, 56) + '</div>' +
           '<div class="mp-card-main">' +
             '<input class="mp-nome" data-f="nome" maxlength="90" value="' + escHtml(p.nome) + '" title="Clique para renomear">' +
-            '<div class="mp-med" title="' + (p.modo === 'bbox' ? 'Caixa envolvente do item: largura total × altura máxima' : 'Medida das faces selecionadas') + '">' + mpMedTxt(p) + ' <span class="mp-meta">' + (p.furos ? '· ' + p.furos + ' recorte(s) ' : '') + '· ' + escHtml(p.material || '') + (p.modo === 'bbox' ? ' · item inteiro' : '') + '</span></div>' +
+            '<div class="mp-med" title="' + (p.modo === 'bbox' ? 'Caixa envolvente do item: largura total × altura máxima' : 'Medida das faces selecionadas') + '">' + mpMedTxt(p) + ' <span class="mp-meta">' + (p.furos ? '· ' + p.furos + ' recorte(s) ' : '') + '· ' + escHtml(p.material || '') + (p.sec ? ' · seccionado' + (p.nsec > 1 ? ' (' + p.nsec + ' seções)' : '') : (p.modo === 'bbox' ? ' · item inteiro' : '')) + '</span></div>' +
             dif +
           '</div>' +
           '<button class="mp-x" data-act="del" title="Remover peça">✕</button>' +
@@ -1677,8 +1678,9 @@
     var qtd = Math.max(1, parseInt($m('mpQtd').value, 10) || 1);
     mpLembrarNome(nome);
     su('mapa_add', JSON.stringify({ amb: a.id, nome: nome, qtd: qtd, fv: $m('mpFv').classList.contains('on'), obs: $m('mpObs').value.trim(),
-                                    junto: $m('mpJunto').checked }));
+                                    junto: $m('mpJunto').checked || $m('mpSec').checked, sec: $m('mpSec').checked }));
     $m('mpNome').value = ''; $m('mpObs').value = ''; $m('mpQtd').value = 1; $m('mpFv').classList.remove('on');
+    $m('mpSec').checked = false;
     if ($m('mpJunto').checked) { $m('mpJunto').checked = false; su('mapa_junto', '0'); }   // não fica ligado sem querer
   }
 
@@ -1749,7 +1751,14 @@
     $m('mpQm').onclick = function() { var q = $m('mpQtd'); q.value = Math.max(1, (parseInt(q.value, 10) || 1) - 1); };
     $m('mpQp').onclick = function() { var q = $m('mpQtd'); q.value = (parseInt(q.value, 10) || 0) + 1; };
     $m('mpFv').onclick = function() { this.classList.toggle('on'); };
-    $m('mpJunto').onchange = function() { su('mapa_junto', this.checked ? '1' : '0'); };
+    $m('mpJunto').onchange = function() {
+      if (!this.checked) $m('mpSec').checked = false;          // seccionado é sempre peça única
+      su('mapa_junto', this.checked ? '1' : '0');
+    };
+    // Seccionado = peça única (medida total) + seções desenhadas e cotadas uma a uma.
+    $m('mpSec').onchange = function() {
+      if (this.checked && !$m('mpJunto').checked) { $m('mpJunto').checked = true; su('mapa_junto', '1'); }
+    };
     $m('mpChips').onclick = function(e) {
       var c = e.target.closest ? e.target.closest('.mp-chip') : null; if (!c) return;
       var act = c.getAttribute('data-act');
