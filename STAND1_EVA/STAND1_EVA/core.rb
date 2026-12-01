@@ -13,6 +13,7 @@ require_relative 'autoupdate'
 require_relative 'mapa_artes'
 require_relative 'planta'
 require_relative 'cotas_iso'
+require_relative 'kit'
 
 module STAND1
   module EVA
@@ -75,6 +76,12 @@ module STAND1
       @dialog.add_action_callback('mapa_emitir')         { |_, _|   MapaArtes.emitir_from_dialog(@dialog) }
       @dialog.add_action_callback('mapa_gerar')          { |_, msg| MapaArtes.gerar_from_dialog(msg, @dialog) }
       @dialog.add_action_callback('mapa_cancelar')       { |_, _|   MapaArtes.cancelar(@dialog) }
+      @dialog.add_action_callback('kit_estado')          { |_, _|   Kit.enviar(@dialog) }
+      @dialog.add_action_callback('kit_mover')           { |_, msg| Kit.mover(msg, @dialog) }
+      @dialog.add_action_callback('kit_juntar')          { |_, msg| Kit.juntar(msg, @dialog) }
+      @dialog.add_action_callback('kit_renomear')        { |_, msg| Kit.renomear(msg, @dialog) }
+      @dialog.add_action_callback('kit_ignorar')         { |_, msg| Kit.ignorar(msg, @dialog) }
+      @dialog.add_action_callback('kit_refazer')         { |_, _|   Kit.refazer(@dialog) }
       @dialog.add_action_callback('planta_get_cfg')      { |_, _|   planta_enviar_cfg }
       @dialog.add_action_callback('planta_save_cfg')     { |_, msg| planta_salvar_cfg(msg) }
       @dialog.add_action_callback('planta_tomada')       { |_, _|   Planta.ativar_tomada(@dialog) }

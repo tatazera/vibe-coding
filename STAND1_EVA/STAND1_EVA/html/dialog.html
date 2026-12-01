@@ -121,6 +121,30 @@
     .planta-row select { padding:2px 4px; border:1px solid #ccc; border-radius:4px; font-size:11.5px; color:#222; background:#fff; }
     .planta-btns { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
 
+    /* Kit Canva: revisão dos ambientes */
+    .kit-box { margin-top:8px; display:flex; flex-direction:column; gap:8px; }
+    .kit-amb { border:1px solid #ddd; border-radius:8px; padding:7px 9px; background:#fafafa; }
+    .kit-amb-head { display:flex; align-items:center; gap:8px; margin-bottom:4px; }
+    .kit-nome { flex:1; min-width:0; font-weight:700; font-size:12.5px; border:1px solid transparent; border-radius:4px; padding:2px 4px; background:transparent; color:inherit; }
+    .kit-nome:hover, .kit-nome:focus { border-color:#bbb; background:#fff; color:#222; }
+    .kit-cont { font-size:10.5px; color:#999; white-space:nowrap; }
+    .kit-cena { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; font-size:11.5px; padding:2px 0; }
+    .kit-tipo { flex:0 0 auto; font-size:9.5px; font-weight:800; letter-spacing:.4px; padding:1px 6px; border-radius:9px; color:#fff; min-width:42px; text-align:center; }
+    .kit-t-iso { background:#3b6fd8; } .kit-t-planta { background:#2e9d6a; } .kit-t-vista { background:#b9792b; }
+    .kit-cnome { flex:1 1 130px; min-width:0; white-space:normal; overflow-wrap:anywhere; line-height:1.25; }
+    .kit-cena select, .kit-cena input.kit-novo { flex:0 1 112px; width:112px; min-width:0; font-size:11px; padding:1px 3px; border:1px solid #ccc; border-radius:4px; background:#fff; color:#222; }
+    .kit-x { margin-left:auto; border:none; background:none; color:#999; cursor:pointer; font-size:14px; line-height:1; padding:0 3px; }
+    .kit-x:hover { color:#d33; }
+    .kit-avs { font-size:10.5px; color:#b9792b; margin-top:3px; }
+    .kit-sug { font-size:10.5px; color:#777; margin-top:3px; }
+    .kit-sug button { font-size:10.5px; border:1px solid #bbb; border-radius:10px; background:#fff; color:#333; cursor:pointer; padding:1px 8px; margin:2px 0 0 4px; text-align:left; max-width:100%; white-space:normal; }
+    .kit-fora { font-size:10.5px; color:#999; margin-top:2px; line-height:1.5; }
+    .kit-fora button { font-size:10.5px; border:none; background:none; color:#3b6fd8; cursor:pointer; text-decoration:underline; padding:0 3px; }
+    .kit-sem { border-style:dashed; }
+    body.dark .kit-amb { background:#1f2129; border-color:#3a3c47; }
+    body.dark .kit-nome:hover, body.dark .kit-nome:focus { background:#24262f; border-color:#3a3c47; color:#d3d5e0; }
+    body.dark .kit-cena select, body.dark .kit-cena input.kit-novo, body.dark .kit-sug button { background:#24262f; border-color:#3a3c47; color:#d3d5e0; }
+
     .scenes-list { flex: 1; overflow-y: auto; padding: 6px 0; }
 
     .scene-item {
@@ -986,6 +1010,20 @@
       </div>
     </div>
 
+    <div class="section" id="kitSec">
+      <div class="section-label">Kit Canva · ambientes</div>
+      <div class="planta-btns" style="margin-top:2px">
+        <button class="btn-small" onclick="kitLer()" title="Relê as cenas do modelo">↻ Ler cenas</button>
+        <button class="btn-small" onclick="kitRefazer()" title="Descarta as suas correções e volta ao agrupamento automático">Voltar ao automático</button>
+      </div>
+      <div id="kitBox" class="kit-box"><div class="empty-scenes">Lendo as cenas...</div></div>
+      <div style="font-size:10.5px;color:#999;margin-top:7px;line-height:1.4">
+        O tipo da cena vem da <b>câmera</b> (planta de topo, ISO, vista paralela); perspectiva é render e
+        fica fora. O ambiente vem do <b>nome</b> da cena, sem as palavras PLANTA, ISO e VISTA. Corrija aqui o
+        que não casou: a revisão fica salva no arquivo. <i>Exportar o kit (imagens + CSV) é a próxima etapa.</i>
+      </div>
+    </div>
+
     <div class="section">
       <div class="section-label">Pasta de destino</div>
       <div class="folder-row">
@@ -1349,6 +1387,96 @@
     };
     su('save_settings', JSON.stringify(s));
   }
+
+  // ── Kit Canva: revisão dos ambientes ───────────────────────────────────────
+  var kitAmbs = [];
+  function kitLer() { su('kit_estado'); }
+  function kitRefazer() { su('kit_refazer'); }
+
+  window.kitErro = function(msg) {
+    document.getElementById('kitBox').innerHTML = '<div class="kit-avs">Erro ao ler as cenas: ' + escHtml(String(msg)) + '</div>';
+  };
+
+  window.kitEstado = function(r) {
+    kitAmbs = (r && r.ambientes) || [];
+    var box = document.getElementById('kitBox');
+    if (!kitAmbs.length && !(r && r.fora && r.fora.length)) {
+      box.innerHTML = '<div class="empty-scenes">Nenhuma cena no modelo.</div>';
+      return;
+    }
+    var h = '';
+    kitAmbs.forEach(function(a) {
+      var sem = a.chave === '';
+      h += '<div class="kit-amb' + (sem ? ' kit-sem' : '') + '">';
+      h += '<div class="kit-amb-head"><input class="kit-nome" data-act="renomear" data-de="' + escHtml(a.nome) + '" value="' + escHtml(a.nome) + '"' +
+           (sem ? ' disabled' : '') + ' title="Renomear o ambiente"><span class="kit-cont">' + a.cenas.length + (a.cenas.length === 1 ? ' cena' : ' cenas') + '</span></div>';
+      a.cenas.forEach(function(c) {
+        h += '<div class="kit-cena"><span class="kit-tipo kit-t-' + (c.tipo_sym || '') + '">' + escHtml(c.tipo || '?') + '</span>' +
+             '<span class="kit-cnome" title="' + escHtml(c.nome) + '">' + escHtml(c.nome) + (c.manual ? ' *' : '') + '</span>' +
+             '<select data-act="mover" data-sid="' + escHtml(c.sid) + '" title="Mover a cena para outro ambiente">';
+        kitAmbs.forEach(function(o) {
+          if (o.chave === '') return;
+          h += '<option value="' + escHtml(o.nome) + '"' + (o.chave === a.chave ? ' selected' : '') + '>' + escHtml(o.nome) + '</option>';
+        });
+        if (sem) h += '<option value="" selected>(sem ambiente)</option>';
+        h += '<option value="__novo__">— novo ambiente… —</option></select>' +
+             '<button class="kit-x" data-act="ignorar" data-sid="' + escHtml(c.sid) + '" title="Tirar esta cena do kit">×</button></div>';
+      });
+      if (a.avisos && a.avisos.length) h += '<div class="kit-avs">⚠ ' + a.avisos.map(escHtml).join(' · ') + '</div>';
+      if (a.sugestoes && a.sugestoes.length) {
+        h += '<div class="kit-sug">Parece o mesmo ambiente que:' + a.sugestoes.map(function(s) {
+          return '<button data-act="juntar" data-de="' + escHtml(a.nome) + '" data-para="' + escHtml(s) + '" title="Juntar \'' + escHtml(a.nome) + '\' em \'' + escHtml(s) + '\'">juntar com ' + escHtml(s) + '</button>';
+        }).join('') + '</div>';
+      }
+      h += '</div>';
+    });
+    var fora = (r && r.fora) || [];
+    if (fora.length) {
+      h += '<div class="kit-fora"><b>Fora do kit:</b> ' + fora.map(function(f) {
+        return escHtml(f.nome) + ' (' + escHtml(f.motivo) + (f.motivo === 'ignorada por você'
+          ? ' · <button data-act="devolver" data-sid="' + escHtml(f.sid) + '">devolver</button>' : '') + ')';
+      }).join(' · ') + '</div>';
+    }
+    box.innerHTML = h;
+  };
+
+  (function() {
+    var box = document.getElementById('kitBox');
+    function dado(el) { return el.getAttribute('data-sid'); }
+    box.addEventListener('click', function(e) {
+      var b = e.target.closest('button[data-act]');
+      if (!b) return;
+      var act = b.getAttribute('data-act');
+      if (act === 'ignorar')  su('kit_ignorar', JSON.stringify({ sid: dado(b), ignorar: true }));
+      if (act === 'devolver') su('kit_ignorar', JSON.stringify({ sid: dado(b), ignorar: false }));
+      if (act === 'juntar')   su('kit_juntar', JSON.stringify({ de: b.getAttribute('data-de'), para: b.getAttribute('data-para') }));
+    });
+    box.addEventListener('change', function(e) {
+      var el = e.target, act = el.getAttribute('data-act');
+      if (act === 'renomear') {
+        var novo = el.value.trim();
+        if (novo) su('kit_renomear', JSON.stringify({ de: el.getAttribute('data-de'), para: novo }));
+        else kitLer();
+      } else if (act === 'mover') {
+        if (el.value === '__novo__') {                 // novo ambiente: digita o nome no lugar da lista
+          var inp = document.createElement('input');
+          inp.type = 'text'; inp.className = 'kit-novo'; inp.placeholder = 'nome do ambiente (Enter)';
+          var sid = dado(el), feito = false;
+          var enviar = function() {
+            if (feito) return; feito = true;
+            var nome = inp.value.trim();
+            if (nome) su('kit_mover', JSON.stringify({ sid: sid, amb: nome })); else kitLer();
+          };
+          inp.addEventListener('keydown', function(ev) { if (ev.key === 'Enter') enviar(); if (ev.key === 'Escape') { feito = true; kitLer(); } });
+          inp.addEventListener('blur', enviar);
+          el.parentNode.replaceChild(inp, el);
+          inp.focus();
+        } else {
+          su('kit_mover', JSON.stringify({ sid: dado(el), amb: el.value }));
+        }
+      }
+    });
+  })();
 
   // ── Abas ───────────────────────────────────────────────────────────────────
   function switchTab(tab) {
@@ -1878,6 +2006,7 @@
     if (!scenes.some(function(x){ return x.sid === curSid; })) curSid = scenes.length ? scenes[0].sid : '';
     markEditing();
     renderEditor();
+    try { kitLer(); } catch (e) {}
   };
 
   function thumbTag(sid) {

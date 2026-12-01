@@ -1,8 +1,12 @@
 {
-    "versao": "2.8.2",
-    "rbz": "https://raw.githubusercontent.com/tatazera/vibe-coding/main/STAND1_EVA/STAND1_EVA_v2.8.2.rbz",
-    "notas": "ISO com cotas: largura e profundidade passam a vir do piso do estande (o m² do orçamento), e não de tudo que está no quadro. Corte automático: margem medida na resolução final, sem a margem torta nas imagens com cotas.",
+    "versao": "2.9.0",
+    "rbz": "https://raw.githubusercontent.com/tatazera/vibe-coding/main/STAND1_EVA/STAND1_EVA_v2.9.0.rbz",
+    "notas": "Kit Canva, etapa 1: nova seção na Apresentação lê as cenas, reconhece o tipo pela câmera (planta, ISO, vista), agrupa por ambiente pelo nome e permite corrigir (mover, juntar, renomear, ignorar). A revisão fica salva no arquivo. Ainda não exporta.",
     "historico": [
+        {
+            "versao": "2.9.0",
+            "notas": "Kit Canva, etapa 1: nova seção na Apresentação lê as cenas, reconhece o tipo pela câmera (planta, ISO, vista), agrupa por ambiente pelo nome e permite corrigir (mover, juntar, renomear, ignorar). A revisão fica salva no arquivo. Ainda não exporta."
+        },
         {
             "versao": "2.8.2",
             "notas": "ISO com cotas: largura e profundidade passam a vir do piso do estande (o m² do orçamento), e não de tudo que está no quadro. Corte automático: margem medida na resolução final, sem a margem torta nas imagens com cotas."

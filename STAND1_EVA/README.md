@@ -59,6 +59,16 @@ A câmera e a geometria vêm da imagem: o texto não descreve ângulo nem o esta
   arquivo ou as pranchas do Mapa de Artes (grupo KV). Sem piso achado, usa o envelope de tudo que
   está no quadro e avisa. As cotas só existem durante a gravação: o modelo não muda. Peças soltas
   (faces sem grupo ou componente) não entram na leitura
+- **Kit Canva · ambientes (etapa 1 de 5):** a seção lê as cenas do modelo e as agrupa por ambiente
+  para o kit que vai ao Canva (imagens em uma pasta por ambiente + CSV de texto para o *Criar em
+  massa*). O **tipo** da cena vem da **câmera**: planta de topo, ISO paralela ou vista paralela;
+  perspectiva é render e fica fora. O **ambiente** vem do **nome** da cena sem as palavras PLANTA,
+  ISO, VISTA (`PLANTA HACKATHON` e `HACKATHON` → ambiente HACKATHON). Nomes que não casam
+  (`PLANTA PALCO ECO` × `PALCO ECOSSISTEMAS`) ficam em grupos separados com a sugestão **juntar
+  com...**. Na tela você move cenas entre ambientes, cria ambiente novo, renomeia, junta, tira
+  cenas do kit; avisos mostram o que falta ("sem planta", "sem ISO", "2 ISOs"). A revisão fica no
+  .skp, presa ao ID da cena (sobrevive a renomear a cena). *Ainda não exporta: imagens, medidas e
+  CSV são as próximas etapas.*
 - Restaura as configurações originais do modelo ao final
 
 ### Logos — tratamento de imagem
