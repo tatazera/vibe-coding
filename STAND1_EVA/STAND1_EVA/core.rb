@@ -18,7 +18,8 @@ require_relative 'kit'
 module STAND1
   module EVA
 
-    DIALOG_HTML  = File.join(File.dirname(__FILE__), 'html', 'dialog.html')
+    DIALOG_HTML  = File.join(File.dirname(__FILE__), 'html', 'dialog.html')   # interface clássica
+    UI2_HTML     = File.join(File.dirname(__FILE__), 'html', 'ui2.html')      # interface nova (padrão)
     SETTINGS_KEY = 'STAND1_EVA'
 
     def self.open_dialog
@@ -33,18 +34,19 @@ module STAND1
         return
       end
 
+      novo = ui_nova?
       @dialog = UI::HtmlDialog.new(
         dialog_title:    'EVA Stand1',
         scrollable:      false,
         resizable:       true,
-        width:           820,
-        height:          620,
-        min_width:       600,
-        min_height:      400,
+        width:           novo ? 1040 : 820,
+        height:          novo ? 740 : 620,
+        min_width:       novo ? 560 : 600,
+        min_height:      novo ? 480 : 400,
         style:           UI::HtmlDialog::STYLE_DIALOG
       )
 
-      @dialog.set_file(DIALOG_HTML)
+      @dialog.set_file(novo ? UI2_HTML : DIALOG_HTML)
       @dialog.add_action_callback('get_scenes')     { |_, _|   send_scenes      }
       @dialog.add_action_callback('choose_folder')  { |_, tgt| choose_folder(tgt) }
       @dialog.add_action_callback('export_scenes')  { |_, msg| handle_export(msg) }
@@ -81,6 +83,10 @@ module STAND1
       @dialog.add_action_callback('kit_renomear')        { |_, msg| Kit.renomear(msg, @dialog) }
       @dialog.add_action_callback('kit_ignorar')         { |_, msg| Kit.ignorar(msg, @dialog) }
       @dialog.add_action_callback('kit_refazer')         { |_, _|   Kit.refazer(@dialog) }
+      @dialog.add_action_callback('ux_get')              { |_, _|   enviar_ux }
+      @dialog.add_action_callback('ux_set')              { |_, msg| salvar_ux(msg) }
+      @dialog.add_action_callback('ui_trocar')           { |_, msg| trocar_ui(msg) }
+      @dialog.add_action_callback('ir_para_cena')        { |_, sid| ir_para_cena(sid) }
       @dialog.add_action_callback('planta_get_cfg')      { |_, _|   planta_enviar_cfg }
       @dialog.add_action_callback('planta_save_cfg')     { |_, msg| planta_salvar_cfg(msg) }
       @dialog.add_action_callback('planta_tomada')       { |_, _|   Planta.ativar_tomada(@dialog) }
@@ -94,6 +100,57 @@ module STAND1
 
       # Checagem silenciosa de atualização ao abrir (não bloqueia a UI).
       UI.start_timer(2.0, false) { AutoUpdate.check(@dialog, false) } rescue nil
+    end
+
+    # ── Interface: nova (padrão) ou clássica; tema e dicas da interface nova ──────
+    # Fica em settings.json, na chave 'ux', separada das preferências da interface clássica.
+    UX_PADRAO = { 'ui' => 'novo', 'tema' => 'dark', 'dicas' => true }.freeze
+
+    def self.ux_cfg
+      u = read_settings_obj['ux']
+      UX_PADRAO.merge(u.is_a?(Hash) ? u.select { |k, _| UX_PADRAO.key?(k) } : {})
+    end
+
+    def self.ui_nova?
+      ux_cfg['ui'] != 'classica'
+    end
+
+    def self.enviar_ux
+      @dialog.execute_script("window.uxConfig(#{ux_cfg.to_json})") if @dialog
+    end
+
+    def self.salvar_ux(msg)
+      novo = (JSON.parse(msg.to_s) rescue nil)
+      return unless novo.is_a?(Hash)
+      obj = read_settings_obj
+      obj['ux'] = ux_cfg.merge(novo.select { |k, _| UX_PADRAO.key?(k) })
+      File.open(settings_file, 'w:UTF-8') { |f| f.write(obj.to_json) } rescue nil
+    end
+
+    # Troca de interface: grava a escolha, fecha e reabre. `aba` (da interface clássica) leva
+    # direto à área que a interface nova ainda não migrou.
+    def self.trocar_ui(msg)
+      cfg  = (JSON.parse(msg.to_s) rescue {})
+      modo = cfg['modo'] == 'classica' ? 'classica' : 'novo'
+      aba  = cfg['aba'].to_s
+      salvar_ux({ 'ui' => modo }.to_json)
+      @dialog.close if @dialog
+      UI.start_timer(0.3, false) do
+        if modo == 'classica' && !aba.empty?
+          mostrar_aba(aba)
+        else
+          open_dialog
+        end
+      end
+    end
+
+    # Ativa a cena no SketchUp (duplo clique na lista da interface nova).
+    def self.ir_para_cena(sid)
+      model = Sketchup.active_model
+      pg = model.pages.find { |p| scene_sid(p) == sid.to_s }
+      model.pages.selected_page = pg if pg
+    rescue
+      nil
     end
 
     # Abre (ou traz para frente) o diálogo já na aba pedida. Usado pela toolbar.
@@ -331,6 +388,8 @@ module STAND1
         antiga = read_settings_obj['pFolder'].to_s
         parsed['pFolder'] = antiga unless antiga.empty?
       end
+      ux_antigo = read_settings_obj['ux']
+      parsed['ux'] = ux_antigo if ux_antigo && !parsed.key?('ux')
       File.open(settings_file, 'w:UTF-8') { |f| f.write(parsed.to_json) } rescue nil
     end
 

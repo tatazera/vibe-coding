@@ -170,10 +170,13 @@ module STAND1
 
       # ── Ações da tela de revisão ──────────────────────────────────────────────
 
-      def self.enviar(dlg)
+      def self.enviar(dlg, foco = nil)
         model = Sketchup.active_model
         est = carregar(model)
         res = agrupar(cenas(model), est)
+        res[:projeto] = (model.title.to_s.empty? ? 'Sem título' : model.title.to_s)
+        res[:versao]  = ((Sketchup.extensions['EVA Stand1'].version.to_s) rescue '')
+        res[:foco]    = foco if foco && !foco.empty?          # ambiente que a tela deve selecionar
         dlg.execute_script("window.kitEstado(#{res.to_json})") if dlg
         res
       rescue => e
@@ -200,7 +203,7 @@ module STAND1
           est['map'][sid] = nome
         end
         persistir(model, est)
-        enviar(dlg)
+        enviar(dlg, chave(nome))
       end
 
       # Junta todas as cenas do ambiente `de` no ambiente `para`.
@@ -214,7 +217,7 @@ module STAND1
         return enviar(dlg) unless de && !para.empty?
         de[:cenas].each { |c| est['map'][c[:sid]] = para }
         persistir(model, est)
-        enviar(dlg)
+        enviar(dlg, chave(para))
       end
 
       # Renomeia um ambiente inteiro.
@@ -228,7 +231,7 @@ module STAND1
         return enviar(dlg) unless amb && !novo.empty?
         amb[:cenas].each { |c| est['map'][c[:sid]] = novo }
         persistir(model, est)
-        enviar(dlg)
+        enviar(dlg, chave(novo))
       end
 
       # Tira a cena do kit (ou devolve).

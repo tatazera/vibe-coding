@@ -809,6 +809,8 @@
     <button class="tab" id="tab-mapa" onclick="switchTab('mapa')">Mapa de Artes</button>
   </div>
   <span class="version" id="verLabel" title="Verificar atualização" style="cursor:pointer;margin-left:auto" onclick="su('check_update')">⟳</span>
+  <button id="uiNovaBtn" onclick="su('ui_trocar', JSON.stringify({modo:'novo'}))" title="Voltar para a interface nova"
+    style="background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:7px;padding:5px 10px;margin-left:10px;cursor:pointer;font-size:12px;line-height:1;flex-shrink:0">Interface nova</button>
   <button id="themeToggle" onclick="toggleTheme()" title="Alternar tema claro/escuro"
     style="background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:7px;padding:5px 9px;margin-left:10px;cursor:pointer;font-size:14px;line-height:1;flex-shrink:0">🌙</button>
 </header>

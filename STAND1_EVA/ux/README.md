@@ -52,6 +52,9 @@ que ensina a usar entra com `tip`; o que informa o estado do projeto, não.
 ## Fases
 
 1. **Sistema de design e protótipo** (este diretório).
-2. Casca nova ligada ao plugin: lista de ambientes, abas, rodapé de atividade e item Projeto.
+2. **Feita:** casca nova ligada ao plugin (`html/ui2.*`): lista de ambientes, abas, rodapé de atividade e
+   item Projeto. Cenas e revisão do kit já funcionam; Artes, Render IA e Exportar abrem a interface
+   clássica na aba certa (`ui_trocar`). Interface, tema e Dicas ficam em `settings.json`, chave `ux`.
+   A clássica tem o botão "Interface nova" no cabeçalho.
 3. Migrar as áreas: Cenas (com a revisão do kit), Artes, Render IA, Logos, Exportar e as etapas 2 a 5 do kit.
 4. Predefinições, testes visuais e o interruptor interface nova/antiga.
