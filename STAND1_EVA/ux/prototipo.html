@@ -104,6 +104,12 @@ svg.i { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.
 .ib:hover { background:var(--s3); color:var(--fg); }
 .ver { font-size:11.5px; font-weight:600; color:var(--fg2); padding:3px 9px; border-radius:999px; border:1px solid var(--line2); }
 .menu-btn, .dt-btn { display:none; }
+.tipbtn { display:inline-flex; align-items:center; gap:7px; height:32px; padding:0 11px; border:1px solid var(--line2); background:var(--s2); border-radius:8px; color:var(--fg2); font-weight:600; font-size:12.5px; }
+.tipbtn svg { color:var(--fg3); }
+.tipbtn:hover { color:var(--fg); }
+.tipbtn[aria-pressed="true"] { color:var(--fg); border-color:var(--accent); background:var(--accent-soft); }
+.tipbtn[aria-pressed="true"] svg { color:var(--accent); }
+.no-tips .tip { display:none !important; }
 
 .body { position:relative; display:grid; grid-template-columns:236px minmax(0,1fr) 292px; min-height:0; }
 .scrim { display:none; position:absolute; inset:0; background:rgba(5,6,10,.55); z-index:4; }
@@ -276,6 +282,8 @@ textarea:focus, .inp:focus { border-color:var(--accent); }
   .sidebar.open { transform:none; }
   .menu-btn { display:grid; }
   .proj { display:none; }
+  .tipbtn span { display:none; }
+  .tipbtn { width:32px; padding:0; justify-content:center; }
   .mh, .pane { padding-left:16px; padding-right:16px; }
   .tabs { padding:0 8px; }
   h1 { font-size:22px; }
@@ -308,6 +316,7 @@ textarea:focus, .inp:focus { border-color:var(--accent); }
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4M4 4v4h4M4 13a8 8 0 0 0 14.5 4M20 20v-4h-4"/></symbol>
   <symbol id="i-merge" viewBox="0 0 24 24"><path d="M8 7H7a4 4 0 0 0 0 8h1M16 7h1a4 4 0 0 1 0 8h-1M8 11h8"/></symbol>
   <symbol id="i-hist" viewBox="0 0 24 24"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="8.5"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z"/></symbol>
   <symbol id="i-wand" viewBox="0 0 24 24"><path d="m5 19 9-9M14 10l-2-2 2.5-2.5 2 2L14 10Z"/><path d="M17 4v2M16 5h2M6 8v2M5 9h2"/></symbol>
 </svg>
 
@@ -363,7 +372,7 @@ var PECAS = [
   ['PORTA','Adesivo recortado',[0.9,2.1],1,false,'ok']
 ];
 var TIPO = { iso:'ISO', planta:'PLANTA', vista:'VISTA' };
-var S = { view:'amb', amb:'sebrae', tab:'cenas', ptab:'kit', sel:null, win:1100, theme:'dark', sb:false, dt:false, filter:'', log:false,
+var S = { tips:true, view:'amb', amb:'sebrae', tab:'cenas', ptab:'kit', sel:null, win:1100, theme:'dark', sb:false, dt:false, filter:'', log:false,
           run:false, prog:0, act:null, hist:[
   { k:'ok', t:'Kit exportado: 12 ambientes, 29 imagens', s:'ontem, 18:42' },
   { k:'warn', t:'HACKATHON: piso da ISO e da planta divergem 4 cm', s:'ontem, 18:40' },
@@ -394,12 +403,14 @@ function medidas(a) {
 /* ---------- renderização ---------- */
 function renderAll() {
   var a = cur(), P = S.view === 'proj';
+  $('#app').className = 'app' + (S.tips ? '' : ' no-tips');
   $('#app').innerHTML =
     '<header class="top">' +
       '<button class="ib menu-btn" id="menuBtn" aria-label="Abrir ambientes">' + I('menu') + '</button>' +
       '<div class="logo">' + I('cube') + '</div><div class="brand">EVA <span>Stand1</span></div>' +
       '<div class="proj">' + I('folder') + '<span>BTX 2026 · plantas.skp</span></div><div class="sp"></div>' +
       '<button class="ib dt-btn" id="dtBtn" aria-label="Detalhes" title="Detalhes">' + I('panel') + '</button>' +
+      '<button class="tipbtn" id="tipBtn" aria-pressed="' + S.tips + '" title="Mostrar ou esconder as dicas (?)">' + I('bulb') + '<span>Dicas</span></button>' +
       '<button class="ib" id="themeBtn" aria-label="Alternar tema" title="Alternar tema">' + I(S.theme === 'dark' ? 'sun' : 'moon') + '</button>' +
       '<span class="ver" title="Há uma atualização">v2.9.0</span>' +
     '</header>' +
@@ -448,10 +459,10 @@ function ambMain(a) {
 function tabCenas(a, av) {
   var h = '<div class="stack">';
   av.forEach(function(x) {
-    h += '<div class="callout ' + (x.k === 'info' ? 'info' : '') + '">' + I(x.k === 'warn' ? 'alert' : 'info') + '<div class="grow"><b>' + x.t + '</b>' + (x.d ? '<p>' + x.d + '</p>' : '') + '</div>' +
+    h += '<div class="callout ' + (x.k === 'info' ? 'info' : '') + '">' + I(x.k === 'warn' ? 'alert' : 'info') + '<div class="grow"><b>' + x.t + '</b>' + (x.d ? '<p class="tip">' + x.d + '</p>' : '') + '</div>' +
       (x.sug ? '<button class="btn sm" data-merge="' + x.sug + '">' + I('merge') + 'Juntar</button>' : '') + '</div>';
   });
-  h += '<section class="card"><div class="card-h"><h3>Cenas do kit</h3><span class="hint">Um clique seleciona · duplo clique vai para a cena</span></div><div class="list">';
+  h += '<section class="card"><div class="card-h"><h3>Cenas do kit</h3><span class="hint tip">Um clique seleciona · duplo clique vai para a cena</span></div><div class="list">';
   a.cenas.forEach(function(c) {
     h += '<div class="row' + (S.sel === c.id ? ' sel' : '') + '" data-scene="' + c.id + '" tabindex="0"><span class="chip ' + c.t + '">' + TIPO[c.t] + '</span>' +
       '<div style="min-width:0"><div class="t1" title="' + c.n + '">' + c.n + '</div><div class="t2">' + CAM[c.t] + (c.inc ? ' · inclinada ' + c.inc + '°' : '') + '</div></div>' +
@@ -459,7 +470,7 @@ function tabCenas(a, av) {
       '<button class="ib" title="Tirar do kit" aria-label="Tirar do kit">' + I('x') + '</button></div></div>';
   });
   h += '</div></section>';
-  h += '<section class="card"><div class="card-h"><h3>Fora do kit</h3><span class="hint">Perspectivas são render e não entram</span></div><div class="list muted-row">';
+  h += '<section class="card"><div class="card-h"><h3>Fora do kit</h3><span class="hint tip">Perspectivas são render e não entram</span></div><div class="list muted-row">';
   FORA.forEach(function(f){ h += '<div class="row"><span class="chip">RENDER</span><div class="t1">' + f.n + '</div><span class="hint">câmera em perspectiva</span></div>'; });
   return h + '</div></section></div>';
 }
@@ -470,7 +481,7 @@ function tabArtes(a) {
   var st = { ok:'<span class="chip ok nrm">' + I('check') + 'Atualizada</span>', alt:'<span class="chip warn nrm">Alterada</span>', perd:'<span class="chip err nrm">Origem perdida</span>' };
   return '<div class="stack"><div class="cta"><div><b>REV 00 emitida' + (alt ? ' · ' + alt + ' alterada' + (alt > 1 ? 's' : '') : '') + '</b><span>' + ps.length + ' peças · ' + ps.reduce(function(s, p){ return s + p[3]; }, 0) + ' unidades</span></div>' +
     '<div class="acts"><button class="btn">' + I('refresh') + 'Atualizar do modelo</button><button class="btn">' + I('plus') + 'Adicionar da seleção</button><button class="btn pri">Emitir R01</button></div></div>' +
-    (per ? '<div class="callout">' + I('alert') + '<div class="grow"><b>' + per + ' peça sem origem no modelo</b><p>Use “Trocar origem” para ligar a peça à nova arte. Nome e quantidade ficam.</p></div></div>' : '') +
+    (per ? '<div class="callout">' + I('alert') + '<div class="grow"><b>' + per + ' peça sem origem no modelo</b><p class="tip">Use “Trocar origem” para ligar a peça à nova arte. Nome e quantidade ficam.</p></div></div>' : '') +
     '<section class="card tw"><table class="tbl"><thead><tr><th></th><th>Peça</th><th>Medida</th><th>Qtd</th><th>Estado</th></tr></thead><tbody>' +
     ps.map(function(p) {
       var w = p[2][0], h = p[2][1], k = Math.min(44 / w, 30 / h);
@@ -488,7 +499,7 @@ function tabRender(a) {
       '<div class="field"><label>Tipo de projeto</label><div class="seg sm" style="flex-wrap:wrap"><button class="on">Estande</button><button>Interna</button><button>Externo</button><button>Cenografia</button></div></div>' +
       '<div class="field"><label>Iluminação</label><div class="seg sm"><button class="on">Branco frio</button><button>Branco quente</button></div></div>' +
       '<div class="field"><label>Pessoas</label><div class="seg sm"><button class="on">Com público</button><button>Sem público</button></div></div>' +
-      '<div class="field"><label for="aj">Ajustes gerais <span class="hint">valem para o projeto todo</span></label><textarea id="aj" rows="3">piso do pavilhão é em concreto polido cinza claro, carpete corporativo marrom</textarea></div>' +
+      '<div class="field"><label for="aj">Ajustes gerais <span class="hint tip">valem para o projeto todo</span></label><textarea id="aj" rows="3">piso do pavilhão é em concreto polido cinza claro, carpete corporativo marrom</textarea></div>' +
     '</div></section></div>' +
     '<div class="stack"><div class="ov">Prompts · ' + marc.length + (marc.length === 1 ? ' cena marcada' : ' cenas marcadas') + '</div>' +
     marc.map(function(c) {
@@ -508,11 +519,11 @@ function arquivos(a) {
 function tabExp(a) {
   function row(id, nome, desc) {
     var v = CFG[id];
-    return '<div class="opt"><div class="l"><b>' + nome + '</b><span>' + desc + '</span></div><div class="seg sm" data-opt="' + id + '">' +
+    return '<div class="opt"><div class="l"><b>' + nome + '</b><span class="tip">' + desc + '</span></div><div class="seg sm" data-opt="' + id + '">' +
       ['padrao:Padrão', 'ligado:Ligado', 'desligado:Desligado'].map(function(x){ var p = x.split(':'); return '<button data-v="' + p[0] + '" class="' + ((OV[id] || 'padrao') === p[0] ? 'on' : '') + '">' + p[1] + '</button>'; }).join('') + '</div></div>';
   }
   var f = arquivos(a);
-  return '<div class="stack"><div class="callout info">' + I('sliders') + '<div class="grow"><b>Este ambiente usa a predefinição “Padrão Stand1”</b><p>Fundo transparente · 3840 px · margem 3%. Mude só o que for diferente aqui; o resto segue o projeto.</p></div><button class="btn sm" data-go="proj">Abrir predefinição</button></div>' +
+  return '<div class="stack"><div class="callout info">' + I('sliders') + '<div class="grow"><b>Este ambiente usa a predefinição “Padrão Stand1”</b><p class="tip">Fundo transparente · 3840 px · margem 3%. Mude só o que for diferente aqui; o resto segue o projeto.</p></div><button class="btn sm" data-go="proj">Abrir predefinição</button></div>' +
     '<section class="card"><div class="card-h"><h3>Exceções neste ambiente</h3></div><div class="card-b">' +
     row('cut', 'Corte automático', 'Recorta a imagem no desenho, com a mesma margem nos quatro lados') +
     row('cotas', 'Cotas na ISO', 'Gera também a ISO com largura, profundidade e altura') +
@@ -538,7 +549,7 @@ function details(a) {
     src('Piso', a.piso ? '<span class="chip ok nrm">' + I('check') + 'lido</span>' : '<span class="chip warn nrm">falta</span>', pl ? 'Planta de topo · ' + pl.n : 'Precisa de uma planta de topo neste ambiente') +
     src('Altura', a.alt != null ? '<span class="chip ok nrm">' + I('check') + 'lida</span>' : '<span class="chip warn nrm">falta</span>', is ? 'Paredes e testeiras · ' + is.n : 'Precisa de uma ISO neste ambiente') +
     src('Conferência', a.div ? '<span class="chip warn nrm">diverge 4 cm</span>' : (a.piso && a.alt != null ? '<span class="chip ok nrm">' + I('check') + 'confere</span>' : '<span class="chip nrm">incompleta</span>'), a.div ? a.div : 'Piso da ISO e da planta batem até 1 cm') + '</div>';
-  h += '<div><div class="ov" style="margin-bottom:10px">Atalhos</div><dl class="kv"><dt>Seleciona a cena</dt><dd>clique</dd><dt>Vai para a cena</dt><dd>duplo clique</dd><dt>Filtrar ambientes</dt><dd>/</dd><dt>Próximo ambiente</dt><dd>↓</dd></dl></div>';
+  h += '<div class="tip"><div class="ov" style="margin-bottom:10px">Atalhos</div><dl class="kv"><dt>Seleciona a cena</dt><dd>clique</dd><dt>Vai para a cena</dt><dd>duplo clique</dd><dt>Filtrar ambientes</dt><dd>/</dd><dt>Próximo ambiente</dt><dd>↓</dd><dt>Mostrar ou esconder dicas</dt><dd>?</dd></dl></div>';
   return h;
 }
 
@@ -553,7 +564,7 @@ function projMain() {
 }
 function projKit() {
   var n = AMB.reduce(function(s, a){ return s + arquivos(a).length; }, 0);
-  return '<div class="stack"><div class="cta"><div><b>Kit para o Canva</b><span>Uma pasta por ambiente e um dados.csv para o Criar em massa</span></div><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip nrm">' + n + ' imagens</span><span class="chip nrm">' + AMB.length + ' pastas</span><span class="chip nrm">dados.csv</span></div></div>' +
+  return '<div class="stack"><div class="cta"><div><b>Kit para o Canva</b><span class="tip">Uma pasta por ambiente e um dados.csv para o Criar em massa</span></div><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip nrm">' + n + ' imagens</span><span class="chip nrm">' + AMB.length + ' pastas</span><span class="chip nrm">dados.csv</span></div></div>' +
     '<section class="card tw"><table class="tbl"><thead><tr><th>Ambiente</th><th>Cenas</th><th>Piso</th><th>Altura</th><th></th></tr></thead><tbody>' +
     AMB.map(function(a) {
       var has = {}; a.cenas.forEach(function(c){ has[c.t] = 1; });
@@ -561,14 +572,14 @@ function projKit() {
       return '<tr style="cursor:pointer" data-amb="' + a.id + '"><td><b style="font-weight:600">' + a.nome + '</b></td><td class="nw">' + ch + '</td><td class="num">' + (a.piso ? fm(a.piso[0]) + ' × ' + fm(a.piso[1]) + ' m' : '<span class="hint">—</span>') + '</td><td class="num">' + (a.alt != null ? fm(a.alt) + ' m' : '<span class="hint">—</span>') + '</td>' +
         '<td>' + (pronto(a) ? '<span class="chip ok nrm">' + I('check') + 'Pronto</span>' : '<span class="chip warn nrm">' + I('alert') + 'Atenção</span>') + '</td></tr>';
     }).join('') + '</tbody></table></section>' +
-    '<section class="card"><div class="card-h"><h3>dados.csv</h3><span class="hint">texto pronto para o slide</span></div><div class="tw"><table class="tbl"><thead><tr><th>ambiente</th><th>largura</th><th>profundidade</th><th>area</th><th>altura</th></tr></thead><tbody>' +
+    '<section class="card"><div class="card-h"><h3>dados.csv</h3><span class="hint tip">texto pronto para o slide</span></div><div class="tw"><table class="tbl"><thead><tr><th>ambiente</th><th>largura</th><th>profundidade</th><th>area</th><th>altura</th></tr></thead><tbody>' +
     AMB.filter(function(a){ return a.piso; }).slice(0, 4).map(function(a){ return '<tr><td>' + a.nome + '</td><td class="num">' + fm(a.piso[0]) + ' m</td><td class="num">' + fm(a.piso[1]) + ' m</td><td class="num">' + fm(a.piso[0] * a.piso[1]) + ' m²</td><td class="num">' + (a.alt != null ? fm(a.alt) + ' m' : '') + '</td></tr>'; }).join('') +
     '</tbody></table></div></section></div>';
 }
 function projPre() {
-  function opt(l, d, ctl) { return '<div class="opt"><div class="l"><b>' + l + '</b><span>' + d + '</span></div>' + ctl + '</div>'; }
+  function opt(l, d, ctl) { return '<div class="opt"><div class="l"><b>' + l + '</b><span class="tip">' + d + '</span></div>' + ctl + '</div>'; }
   function sw(on) { return '<label class="sw"><input type="checkbox"' + (on ? ' checked' : '') + '><i></i></label>'; }
-  return '<div class="stack"><div class="cta"><div><b>Padrão Stand1</b><span>Predefinição do projeto, salva no arquivo. Os ambientes herdam daqui.</span></div><div class="seg sm"><button class="on">Padrão Stand1</button><button>Feira grande</button><button>+ Nova</button></div></div>' +
+  return '<div class="stack"><div class="cta"><div><b>Padrão Stand1</b><span class="tip">Predefinição do projeto, salva no arquivo. Os ambientes herdam daqui.</span></div><div class="seg sm"><button class="on">Padrão Stand1</button><button>Feira grande</button><button>+ Nova</button></div></div>' +
     '<div class="grid2" style="align-items:start"><section class="card"><div class="card-h"><h3>Imagem</h3></div><div class="card-b">' +
       opt('Fundo', 'Transparente edita melhor no Canva', '<div class="seg sm"><button>Branco</button><button>Preto</button><button class="on">Transp.</button></div>') +
       opt('Resolução', 'Vale para o lado maior da imagem', '<div class="seg sm"><button class="on">4K</button><button>2K</button><button>FHD</button></div>') +
@@ -584,7 +595,7 @@ function projPre() {
 function projLogos() {
   return '<div class="grid2" style="align-items:start"><section class="card"><div class="card-b stack"><div class="drop">' + I('image') + '<b style="color:var(--fg)">Solte um PNG ou JPEG aqui</b><span>ou escolha um arquivo</span></div>' +
     '<div class="acts"><button class="btn">' + I('wand') + 'Remover fundo</button><button class="btn">Exportar PNG</button></div></div></section>' +
-    '<section class="card"><div class="card-h"><h3>Recolorir</h3></div><div class="card-b stack" style="gap:12px"><div class="field"><label>Cor sólida</label><div style="display:flex;gap:8px;align-items:center"><span class="sw-col" style="background:#FFFFFF"></span><span class="sw-col" style="background:#161927"></span><span class="sw-col" style="background:#FF4D8D"></span><span class="sw-col" style="background:#1A2DB8"></span><button class="btn sm">Conta-gotas</button></div></div><p class="hint" style="margin:0">Mantém a transparência. O conta-gotas lê qualquer pixel da tela.</p></div></section></div>';
+    '<section class="card"><div class="card-h"><h3>Recolorir</h3></div><div class="card-b stack" style="gap:12px"><div class="field"><label>Cor sólida</label><div style="display:flex;gap:8px;align-items:center"><span class="sw-col" style="background:#FFFFFF"></span><span class="sw-col" style="background:#161927"></span><span class="sw-col" style="background:#FF4D8D"></span><span class="sw-col" style="background:#1A2DB8"></span><button class="btn sm">Conta-gotas</button></div></div><p class="hint tip" style="margin:0">Mantém a transparência. O conta-gotas lê qualquer pixel da tela.</p></div></section></div>';
 }
 function projDetails() {
   var comAviso = AMB.filter(function(a){ return !pronto(a); });
@@ -645,6 +656,7 @@ function bind() {
   q('#expKit', runKit); q('#expAmb', function(){ toast('Exportando ' + cur().nome + '…'); });
   q('#goBtn', function(){ toast('Indo para a cena de ' + cur().nome); });
   q('#revBtn', function(){ S.view = 'amb'; S.amb = 'ativ'; S.tab = 'cenas'; S.sb = false; renderAll(); });
+  q('#tipBtn', function(){ setTips(!S.tips); });
   q('#themeBtn', function(){ setTheme(S.theme === 'dark' ? 'light' : 'dark'); });
   q('#menuBtn', function(){ S.sb = !S.sb; S.dt = false; renderAll(); });
   q('#dtBtn', function(){ S.dt = !S.dt; S.sb = false; renderAll(); });
@@ -652,6 +664,10 @@ function bind() {
   q('#logBtn', function(){ S.log = !S.log; renderAll(); });
   q('#cancelBtn', function(){ S.run = false; clearTimeout(timer); S.hist.unshift({ k:'warn', t:'Exportação cancelada', s:'agora' }); renderAll(); });
   var f = $('#flt'); if (f) f.oninput = function(){ S.filter = f.value; $('#amblist').innerHTML = ambList(); $$('#amblist [data-amb]').forEach(function(b){ b.onclick = function(){ S.view = 'amb'; S.amb = b.dataset.amb; S.sel = null; S.sb = false; renderAll(); }; }); };
+}
+function setTips(on, quiet) {
+  S.tips = on; try { localStorage.setItem('eva-ux-tips', on ? '1' : '0'); } catch (e) {}
+  renderAll(); if (!quiet) toast(on ? 'Dicas ligadas' : 'Dicas escondidas');
 }
 function setTheme(t) {
   S.theme = t; document.documentElement.setAttribute('data-theme', t);
@@ -667,6 +683,7 @@ $$('#tseg button').forEach(function(b){ b.onclick = function(){ setTheme(b.datas
 $('#simBtn').onclick = runKit;
 document.addEventListener('keydown', function(e) {
   if (e.target.matches('input,textarea,select')) { if (e.key === 'Escape') e.target.blur(); return; }
+  if (e.key === '?') { e.preventDefault(); setTips(!S.tips); return; }
   if (e.key === '/') { var f = $('#flt'); if (f) { e.preventDefault(); f.focus(); } }
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     var vis = AMB.filter(function(a){ return !S.filter || a.nome.toLowerCase().indexOf(S.filter.toLowerCase()) >= 0; }), i = vis.map(function(a){ return a.id; }).indexOf(S.amb);
@@ -679,6 +696,7 @@ document.addEventListener('keydown', function(e) {
 (function init() {
   var t = 'dark'; try { t = localStorage.getItem('eva-ux-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); } catch (e) {}
   S.theme = t; document.documentElement.setAttribute('data-theme', t);
+  try { if (localStorage.getItem('eva-ux-tips') === '0') S.tips = false; } catch (e) {}
   $$('#tseg button').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.t === t); });
   setWin(innerWidth < 1200 ? 0 : 1100); renderAll();
 })();

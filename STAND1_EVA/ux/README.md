@@ -23,6 +23,15 @@ mostra o painel de atividade em andamento.
 | Operações longas | Painel de atividade no rodapé: progresso, cancelar, histórico |
 | Clique numa cena | Um clique seleciona no painel; duplo clique vai para a cena no SketchUp |
 | Entrega | Interface nova por padrão, com interruptor para voltar à antiga por algumas semanas |
+| Dicas | Botão **Dicas** no cabeçalho (ou a tecla `?`) esconde ou mostra os textos explicativos; a escolha fica salva |
+
+### Dicas
+
+Texto marcado com a classe `tip` é explicação, não informação: instruções de uso ("um clique
+seleciona"), descrição das opções, atalhos e o parágrafo que acompanha um aviso. Com as dicas
+escondidas (`.no-tips .tip { display:none }`) continuam na tela: o título dos avisos, os estados, as
+medidas e a origem delas, os contadores e os nomes dos arquivos. Regra para a fase 2: todo texto novo
+que ensina a usar entra com `tip`; o que informa o estado do projeto, não.
 
 ## Sistema de design
 
