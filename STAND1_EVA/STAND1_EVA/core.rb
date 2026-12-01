@@ -63,7 +63,6 @@ module STAND1
       @dialog.add_action_callback('save_api_key')     { |_, key| save_api_key(key)           }
       @dialog.add_action_callback('open_url')         { |_, url| UI.openURL(url)             }
       @dialog.add_action_callback('save_scene_subs')      { |_, msg| save_scene_subs(msg)      }
-      @dialog.add_action_callback('get_scene_thumbs')    { |_, msg| send_scene_thumbs(msg)    }
       @dialog.add_action_callback('export_prompts_txt')   { |_, msg| export_prompts_txt(msg)   }
       @dialog.add_action_callback('mapa_ativo')          { |_, v|   MapaArtes.aba_ativa(v) }
       @dialog.add_action_callback('mapa_estado')         { |_, msg| MapaArtes.estado_from_dialog(msg, @dialog) }
@@ -511,31 +510,6 @@ module STAND1
       @dialog.execute_script("window.promptsTxtDone(#{path.to_json})")
     rescue => e
       @dialog.execute_script("window.promptsTxtDone(#{ { error: e.message }.to_json })")
-    end
-
-    # ── U4: miniaturas das cenas (sem trocar de página, restaura a câmera) ─────
-    def self.send_scene_thumbs(msg)
-      model = Sketchup.active_model
-      view  = model.active_view
-      names = (JSON.parse(msg)['scenes'] rescue nil)
-      pages = model.pages.select { |p| names.nil? || names.include?(p.name) }
-      orig  = Exporter.clonar_camera(view.camera)
-      out   = {}
-      tmp   = File.join(ENV['TEMP'] || Dir.tmpdir, 'eva_thumb.png')
-      pages.each do |p|
-        begin
-          Exporter.aplicar_camera(view, p)
-          tw, th = Exporter.fit_resolution(view, 160, 96)
-          view.write_image(filename: tmp, width: tw, height: th, antialias: true)
-          out[scene_sid(p)] = image_data_url(tmp)
-        rescue
-        end
-      end
-      view.camera = orig
-      view.invalidate
-      @dialog.execute_script("window.setSceneThumbs(#{out.to_json})")
-    rescue => e
-      @dialog.execute_script("window.setSceneThumbs({})")
     end
 
     # ── Aba Logos: seleção de arquivo (PNG ou JPEG) ──────────────────────────

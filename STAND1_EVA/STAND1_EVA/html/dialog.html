@@ -184,12 +184,6 @@
       width: 15px; height: 15px; flex-shrink: 0; cursor: pointer;
     }
 
-    .scene-thumb {
-      width: 46px; height: 28px; flex-shrink: 0;
-      object-fit: cover; border-radius: 4px; border: 1px solid var(--borda);
-      background: #f0f0f0;
-    }
-
     .scene-item label {
       cursor: pointer; flex: 1;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -581,7 +575,6 @@
     /* Cenas */
     body.dark .scene-item:hover { background: #23252f; }
     body.dark .scene-item.checked { background: #33222c; }
-    body.dark .scene-thumb { border-color: #3a3c47; background: #24262f; }
 
     /* Prompt cards */
     body.dark .prompt-card { border-color: #34363f; box-shadow: 0 2px 12px rgba(0,0,0,.35); }
@@ -928,7 +921,6 @@
       <button class="btn-small" onclick="markAll('p')">Marcar todas</button>
       <button class="btn-small" onclick="unmarkAll('p')">Desmarcar todas</button>
       <button class="btn-small" onclick="refreshScenes()" title="Reler as cenas do SketchUp">↻ Atualizar</button>
-      <button class="btn-small" onclick="requestThumbs()" title="Gerar miniaturas das cenas">🖼 Miniaturas</button>
     </div>
     <div class="scenes-list" id="pScenesList">
       <div class="empty-scenes">Carregando cenas...</div>
@@ -1300,7 +1292,6 @@
   var iaStyle     = false;       // Apresentação: estilo otimizado para IA no export
   var promptByName = {};         // nome da cena => prompt (refeito a cada mudança)
   var sceneStore  = {};          // sid => { subs: [{de, para}] }  (salvo no .skp)
-  var sceneThumbs = {};          // sid => dataURL
   var curSid      = '';          // cena em edição (Render IA)
 
   // estado por aba: r = Render IA (cenas), p = Apresentação (cenas + export)
@@ -2009,11 +2000,6 @@
     try { kitLer(); } catch (e) {}
   };
 
-  function thumbTag(sid) {
-    var u = sceneThumbs[sid];
-    return u ? '<img class="scene-thumb" src="' + u + '" alt="">' : '';
-  }
-
   function renderSceneList(p) {
     var list  = document.getElementById(p === 'r' ? 'rScenesList' : 'pScenesList');
     var count = document.getElementById(p === 'r' ? 'rSceneCount' : 'pSceneCount');
@@ -2026,7 +2012,7 @@
 
     count.textContent = scenes.length + ' cenas';
     // Nada vem marcado: o usuário escolhe as cenas a cada uso. A seleção atual
-    // é preservada quando a lista é redesenhada (ex.: ao gerar as miniaturas).
+    // é preservada quando a lista é redesenhada (ex.: ao reler as cenas).
     var prev = st[p].sel || {};
     st[p].sel = {};
     list.innerHTML = scenes.map(function(s, i) {
@@ -2035,7 +2021,6 @@
       var editing = (p === 'r' && s.sid === curSid) ? ' editing' : '';
       return '<div class="scene-item' + (on ? ' checked' : '') + editing + '" id="' + p + 'item-' + i + '" onclick="rowClick(\'' + p + '\',' + i + ')">' +
              '<input type="checkbox"' + (on ? ' checked' : '') + ' id="' + p + 'chk-' + i + '" onclick="boxClick(\'' + p + '\',' + i + ',event)">' +
-             thumbTag(s.sid) +
              '<label>' + escHtml(s.name) + '</label>' +
              '</div>';
     }).join('');
@@ -2084,20 +2069,8 @@
                  .map(function(s) { return s.name; });
   }
 
-  // ── U3: reler cenas do SketchUp ; U4: miniaturas ────────────────────────────
+  // ── U3: reler cenas do SketchUp ─────────────────────────────────────────────
   function refreshScenes() { su('get_scenes'); }
-
-  function requestThumbs() {
-    setStatusR('Gerando miniaturas...', '');
-    su('get_scene_thumbs', JSON.stringify({ scenes: scenes.map(function(s){ return s.name; }) }));
-  }
-
-  window.setSceneThumbs = function(map) {
-    sceneThumbs = map || {};
-    renderSceneList('r');
-    renderSceneList('p');
-    setStatusR(Object.keys(sceneThumbs).length + ' miniatura(s) geradas.', 'ok');
-  };
 
   // ── Substituições por cena (Render IA) ──────────────────────────────────────
   // Cada linha: "elemento no modelo" → "como deve ficar". Salvas por cena (sid) no .skp.
