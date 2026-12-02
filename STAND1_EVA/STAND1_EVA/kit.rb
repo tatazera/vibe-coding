@@ -213,6 +213,7 @@ module STAND1
         dlg.execute_script("window.kitPasta(#{(File.directory?(atual) ? atual.tr('\\', '/') : '').to_json})") if dlg
       end
 
+      # DXF não entra no kit: é um arquivo de vetor à parte, para a construção das peças.
       # Monta a config do Exporter para o kit inteiro (ou só os ambientes pedidos).
       def self.config_exportacao(msg)
         model = Sketchup.active_model
@@ -229,7 +230,7 @@ module STAND1
         pasta = STAND1::EVA.read_project_text(model, 'kit_pasta').to_s if pasta.empty?
         { mode: 'presentation', scenes: plano[:scenes], destinos: plano[:destinos], folder: pasta,
           resolution: { width: larg, height: (larg * 9 / 16) }, background: 'white',
-          planta: Planta.cfg_projeto(model), corte: true, cotas_iso: cfg['cotas'] != false,
+          planta: Planta.cfg_projeto(model).merge('dxf' => false), corte: true, cotas_iso: cfg['cotas'] != false,
           ia: false, avisos_kit: plano[:avisos], arquivos: plano[:arquivos] }
       end
 
