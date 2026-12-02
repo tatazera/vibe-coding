@@ -193,7 +193,13 @@ module STAND1
               s[:view].camera = cam_cena if cam_cena
             end
           end
-          gravar = lambda { gravar_em.call(path) }
+          # ISO com o liga/desliga das cotas: sai UMA imagem — com as cotas do estande (mesmo enquadramento) ou limpa.
+          iso_cotada = s[:cotas_iso] && Planta.tipo_camera(s[:view].camera)[:tipo] == :iso
+          gravar = if iso_cotada
+                     lambda { CotasIso.com_cotas(s[:model], s[:view], s[:avisos], page.name, s[:cotas_niveis]) { gravar_em.call(path) } }
+                   else
+                     lambda { gravar_em.call(path) }
+                   end
           planta_na_cena(s, page, gravar)
           s[:exported] << page.name
           # Planta: além da limpa, a versão cotada (largura, profundidade e área do piso)
@@ -203,11 +209,6 @@ module STAND1
             planta_na_cena(s, page, lambda {
               CotasIso.com_cotas_planta(s[:model], s[:view], s[:avisos], page.name, !tem_op) { gravar_em.call(caminho_cotas(path)) }
             }, false)
-            s[:exported] << "#{page.name} (cotas)"
-          end
-          # ISO: além da limpa, a versão com as cotas do estande (mesmo enquadramento de câmera)
-          if s[:cotas_iso] && Planta.tipo_camera(s[:view].camera)[:tipo] == :iso
-            CotasIso.com_cotas(s[:model], s[:view], s[:avisos], page.name, s[:cotas_niveis]) { gravar_em.call(caminho_cotas(path)) }
             s[:exported] << "#{page.name} (cotas)"
           end
         rescue => e

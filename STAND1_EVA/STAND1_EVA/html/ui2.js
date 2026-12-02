@@ -188,7 +188,7 @@
   function tabExp() {
     var a = curAmb(); if (!a) return '';
     var arq = arquivosKit().filter(function (x) { return x.pasta === a.nome.replace(/[\\\/:*?"<>|]/g, '_'); });
-    var run = S.act.run, extra = (S.cotas ? arq.filter(function (x) { return x.tipo === 'iso'; }).length : 0) + (S.cotasP ? arq.filter(function (x) { return x.tipo === 'planta'; }).length : 0);
+    var run = S.act.run, extra = (S.cotasP ? arq.filter(function (x) { return x.tipo === 'planta'; }).length : 0);
     return '<div class="stack"><section class="card"><div class="card-h"><h3>Neste ambiente</h3><span class="hint">' + (arq.length + extra) + ' imagens</span></div><div class="card-b">' +
       (arq.length ? '<div class="hint" style="margin-bottom:8px">Pasta: <b style="font-weight:600;color:var(--fg)">' + esc(a.nome.replace(/[\\\/:*?"<>|]/g, '_')) + '</b> em ' + esc(S.pasta || 'nenhuma pasta escolhida') + '</div>' +
         '<div class="hint">' + esc(arq.map(function (x) { return x.arq; }).join(' · ')) + (extra ? ' · + ' + extra + ' com cotas' : '') + '</div>' : '<p class="hint" style="margin:0">Este ambiente não tem cenas para exportar.</p>') +
@@ -261,7 +261,7 @@
   function projExp() {
     var arq = arquivosKit(), pastas = {}, ordem = [];
     arq.forEach(function (x) { if (!pastas[x.pasta]) { pastas[x.pasta] = []; ordem.push(x.pasta); } pastas[x.pasta].push(x.arq); });
-    var cotasN = (S.cotas ? arq.filter(function (x) { return x.tipo === 'iso'; }).length : 0) + (S.cotasP ? arq.filter(function (x) { return x.tipo === 'planta'; }).length : 0);
+    var cotasN = (S.cotasP ? arq.filter(function (x) { return x.tipo === 'planta'; }).length : 0);
     var run = S.act.run, e = S.expo;
     function opt(l, d, ctl) { return '<div class="opt"><div class="l"><b>' + l + '</b><span class="tip">' + d + '</span></div>' + ctl + '</div>'; }
     var res = '';
@@ -275,7 +275,7 @@
       '<section class="card"><div class="card-b">' +
       opt('Pasta do kit', 'Cada ambiente vira uma subpasta com o nome completo.', '<div style="display:flex;gap:8px;align-items:center;min-width:0"><span class="hint" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px" title="' + esc(S.pasta) + '">' + esc(S.pasta || 'Nenhuma escolhida') + '</span><button class="btn sm" id="pastaBtn">' + I('folder') + 'Escolher</button></div>') +
       opt('Largura das imagens', 'A altura segue a proporção de cada cena.', '<select id="largSel">' + [[3840, '3840 px (4K)'], [2560, '2560 px'], [1920, '1920 px']].map(function (r) { return '<option value="' + r[0] + '"' + (S.larg === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>') +
-      opt('ISO também com cotas', 'Gera a ISO limpa e uma segunda "ISO - cotas" com largura, profundidade e altura.', '<label class="sw"><input type="checkbox" id="cotasSw"' + (S.cotas ? ' checked' : '') + '><i></i></label>') +
+      opt('ISO com cotas', 'Ligado: a ISO sai com largura, profundidade e altura. Desligado: sai limpa. É sempre uma imagem só.', '<label class="sw"><input type="checkbox" id="cotasSw"' + (S.cotas ? ' checked' : '') + '><i></i></label>') +
       opt('Cotas parciais de altura na ISO', 'Além da altura geral, cota cada nível: parede até a testeira (ex.: 2,50 m + 0,70 m). Só aparece na ISO com cotas.', '<label class="sw"><input type="checkbox" id="niveisSw"' + (S.niveis ? ' checked' : '') + '><i></i></label>') +
       opt('Planta também com cotas', 'Gera a planta limpa e uma segunda "PLANTA - cotas" com largura, profundidade e a área do piso.', '<label class="sw"><input type="checkbox" id="cotasPSw"' + (S.cotasP ? ' checked' : '') + '><i></i></label>') +
       '</div></section>' +
