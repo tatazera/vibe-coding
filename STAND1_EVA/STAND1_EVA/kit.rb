@@ -233,7 +233,7 @@ module STAND1
         pasta = STAND1::EVA.read_project_text(model, 'kit_pasta').to_s if pasta.empty?
         { mode: 'presentation', scenes: plano[:scenes], destinos: plano[:destinos], folder: pasta,
           resolution: { width: larg, height: (larg * 9 / 16) }, background: 'white',
-          planta: Planta.cfg_projeto(model).merge('dxf' => false), corte: true, cotas_iso: cfg['cotas'] != false,
+          planta: Planta.cfg_projeto(model).merge('dxf' => false), corte: true, cotas_iso: cfg['cotas'] != false, cotas_planta: cfg['cotas_planta'] != false,
           ia: false, avisos_kit: plano[:avisos], arquivos: plano[:arquivos] }
       end
 

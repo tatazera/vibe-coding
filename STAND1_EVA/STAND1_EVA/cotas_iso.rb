@@ -306,6 +306,68 @@ module STAND1
         format('%.2f m', polegadas / M).tr('.', ',')
       end
 
+      # ── Planta cotada: largura, profundidade e área do PISO do estande ─────────────
+
+      # Puro (testável sem o SketchUp). mn, mx: cantos do piso [x, y, z] em polegadas.
+      # Largura sob a planta, profundidade à esquerda; a área é o m² do piso (largura × profundidade).
+      def self.posicoes_planta(mn, mx, fator = 1.0)
+        dx  = (mx[0] - mn[0]).abs
+        dy  = (mx[1] - mn[1]).abs
+        off = [[[dx, dy].max / M * OFFSET_FRACAO, OFFSET_MIN_M].max, OFFSET_MAX_M].min * M * [fator, 1.0].max
+        z   = mx[2]
+        {
+          larg: { a: [mn[0], mn[1], z], b: [mx[0], mn[1], z], off: [0.0, -off, 0.0], valor: dx },
+          prof: { a: [mn[0], mn[1], z], b: [mn[0], mx[1], z], off: [-off, 0.0, 0.0], valor: dy },
+          area: { centro: [(mn[0] + mx[0]) / 2.0, (mn[1] + mx[1]) / 2.0, z], m2: (dx / M) * (dy / M) }
+        }
+      end
+
+      def self.texto_area(m2)
+        format('%.2f m²', m2).tr('.', ',')
+      end
+
+      # Desenha as cotas e a área na planta, deixa o bloco gravar e desfaz tudo.
+      # op: false quando já há uma operação aberta (overlay da planta), que desfaz tudo ao final.
+      def self.com_cotas_planta(model, view, avisos, nome, op = true)
+        model.start_operation('EVA cotas planta', true) if op
+        cor_antes = aplicar_cor(model)
+        begin
+          begin
+            construir_planta(model, view, avisos, nome)
+          rescue => e
+            avisos << "#{nome}: falha nas cotas da planta (#{e.message})."
+          end
+          yield
+        ensure
+          restaurar_cor(model, cor_antes)
+          model.abort_operation if op
+        end
+      end
+
+      def self.construir_planta(model, view, avisos, nome)
+        pi = piso(model, view, avisos, nome)
+        unless pi
+          avisos << "#{nome}: cotas da planta ignoradas (piso do estande não encontrado no quadro da cena)."
+          return nil
+        end
+        cam = view.camera
+        pos = posicoes_planta([pi[:min][0], pi[:min][1], pi[:z]], [pi[:max][0], pi[:max][1], pi[:z]], Planta.fator_desenho(cam, {}))
+        ents = model.entities
+        [pos[:larg], pos[:prof]].each do |c|
+          a = Geom::Point3d.new(*c[:a]); b = Geom::Point3d.new(*c[:b])
+          dim = ents.add_dimension_linear(a, b, Geom::Vector3d.new(*c[:off]))
+          (dim.text = texto_cota(c[:valor])) rescue nil
+          estilo(dim)
+          (dim.set_attribute(Planta::ATTR, 'cotas_iso', '1')) rescue nil
+        end
+        ar = pos[:area]
+        txt = ents.add_text("ÁREA #{texto_area(ar[:m2])}", Geom::Point3d.new(*ar[:centro]))
+        (txt.leader_type = Sketchup::Text::LEADER_NONE) rescue nil
+        (txt.height = [0.25 * M, cam.height * 0.035].max) rescue nil
+        (txt.set_attribute(Planta::ATTR, 'cotas_iso', '1')) rescue nil
+        pos
+      end
+
       # ── Desenho ───────────────────────────────────────────────────────────────
 
       def self.construir(model, view, avisos, nome)

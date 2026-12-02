@@ -134,6 +134,7 @@ module STAND1
           planta:     Planta.normalizar_cfg(config[:planta]),
           corte:      config.key?(:corte) ? !!config[:corte] : true,
           cotas_iso:  !!config[:cotas_iso],
+          cotas_planta: !!config[:cotas_planta],
           corte_pct:  [[(config[:corte_pct] || CORTE_PCT).to_f, 0.0].max, 20.0].min,
           ia:         ia,
           ia_chaves:  ia_info ? ia_info[:chaves] : [],
@@ -194,6 +195,15 @@ module STAND1
           gravar = lambda { gravar_em.call(path) }
           planta_na_cena(s, page, gravar)
           s[:exported] << page.name
+          # Planta: além da limpa, a versão cotada (largura, profundidade e área do piso)
+          if s[:cotas_planta] && Planta.tipo_camera(s[:view].camera)[:tipo] == :planta
+            # com overlay, as cotas entram na operação dele (desfeita ao final); sem, abrem a sua
+            tem_op = Planta.cfg_ativa?(s[:planta])
+            planta_na_cena(s, page, lambda {
+              CotasIso.com_cotas_planta(s[:model], s[:view], s[:avisos], page.name, !tem_op) { gravar_em.call(caminho_cotas(path)) }
+            }, false)
+            s[:exported] << "#{page.name} (cotas)"
+          end
           # ISO: além da limpa, a versão com as cotas do estande (mesmo enquadramento de câmera)
           if s[:cotas_iso] && Planta.tipo_camera(s[:view].camera)[:tipo] == :iso
             CotasIso.com_cotas(s[:model], s[:view], s[:avisos], page.name) { gravar_em.call(caminho_cotas(path)) }
@@ -210,7 +220,7 @@ module STAND1
 
       # Projeções/grid/elétrica só em cena de topo paralelo; o DXF também em vista
       # paralela (frontal/lateral). Isométricas e perspectivas passam direto.
-      def self.planta_na_cena(s, page, gravar)
+      def self.planta_na_cena(s, page, gravar, dxf = true)
         cfg  = s[:planta]
         info = Planta.tipo_camera(s[:view].camera)
         tipo = info[:tipo]
@@ -229,7 +239,7 @@ module STAND1
           gravar.call
         end
 
-        if cfg['dxf'] && [:planta, :vista].include?(tipo)
+        if dxf && cfg['dxf'] && [:planta, :vista].include?(tipo)
           nome = page.name.gsub(/[\\\/:\*\?"<>\|]/, '_')
           Planta.exportar_dxf(s[:model], s[:view].camera, cfg, tipo,
                               File.join(s[:folder], "#{nome}.dxf"), s[:avisos], page.name)

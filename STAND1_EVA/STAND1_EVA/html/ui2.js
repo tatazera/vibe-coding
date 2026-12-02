@@ -13,7 +13,7 @@
     tema: 'dark', dicas: true, sb: false, dt: false, log: false, ren: false, conf: false,
     ks: null, projeto: '', versao: '', upd: null,
     act: { run: false, txt: '', pct: 0 }, hist: [], pend: null,
-    pasta: '', larg: 3840, cotas: true, expo: null,
+    pasta: '', larg: 3840, cotas: true, cotasP: true, expo: null,
     pl: null, plMsg: null, tomada: false
   };
 
@@ -252,7 +252,7 @@
   function projExp() {
     var arq = arquivosKit(), pastas = {}, ordem = [];
     arq.forEach(function (x) { if (!pastas[x.pasta]) { pastas[x.pasta] = []; ordem.push(x.pasta); } pastas[x.pasta].push(x.arq); });
-    var cotasN = S.cotas ? arq.filter(function (x) { return x.tipo === 'iso'; }).length : 0;
+    var cotasN = (S.cotas ? arq.filter(function (x) { return x.tipo === 'iso'; }).length : 0) + (S.cotasP ? arq.filter(function (x) { return x.tipo === 'planta'; }).length : 0);
     var run = S.act.run, e = S.expo;
     function opt(l, d, ctl) { return '<div class="opt"><div class="l"><b>' + l + '</b><span class="tip">' + d + '</span></div>' + ctl + '</div>'; }
     var res = '';
@@ -267,6 +267,7 @@
       opt('Pasta do kit', 'Cada ambiente vira uma subpasta com o nome completo.', '<div style="display:flex;gap:8px;align-items:center;min-width:0"><span class="hint" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px" title="' + esc(S.pasta) + '">' + esc(S.pasta || 'Nenhuma escolhida') + '</span><button class="btn sm" id="pastaBtn">' + I('folder') + 'Escolher</button></div>') +
       opt('Largura das imagens', 'A altura segue a proporção de cada cena.', '<select id="largSel">' + [[3840, '3840 px (4K)'], [2560, '2560 px'], [1920, '1920 px']].map(function (r) { return '<option value="' + r[0] + '"' + (S.larg === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>') +
       opt('ISO também com cotas', 'Gera a ISO limpa e uma segunda "ISO - cotas" com largura, profundidade e altura.', '<label class="sw"><input type="checkbox" id="cotasSw"' + (S.cotas ? ' checked' : '') + '><i></i></label>') +
+      opt('Planta também com cotas', 'Gera a planta limpa e uma segunda "PLANTA - cotas" com largura, profundidade e a área do piso.', '<label class="sw"><input type="checkbox" id="cotasPSw"' + (S.cotasP ? ' checked' : '') + '><i></i></label>') +
       '</div></section>' +
       '<section class="card"><div class="card-h"><h3>Planta</h3><button class="btn ghost sm" id="xAjustar">Cores e tamanhos</button></div><div class="card-b">' +
       (S.pl ? opt('Projeções acima do corte', 'Nas plantas do kit.', sw('xProj', S.pl.proj)) + opt('Grid de 1 m', 'Nas plantas do kit.', sw('xGrid', S.pl.grid)) +
@@ -429,11 +430,12 @@
     q('#pastaBtn', function () { su('kit_pasta_escolher'); });
     var ls = $('#largSel'); if (ls) ls.onchange = function () { S.larg = parseInt(ls.value, 10) || 3840; };
     var cs = $('#cotasSw'); if (cs) cs.onchange = function () { S.cotas = cs.checked; renderAll(); };
+    var cp = $('#cotasPSw'); if (cp) cp.onchange = function () { S.cotasP = cp.checked; renderAll(); };
     q('#goExp', function () {
       if (!S.pasta) { toast('Escolha a pasta do kit primeiro'); return; }
       S.expo = null; S.act = { run: true, txt: 'Preparando a exportação…', pct: 0 };
       log('info', 'Exportação do kit iniciada'); renderAll();
-      su('kit_exportar', JSON.stringify({ pasta: S.pasta, largura: S.larg, cotas: S.cotas }));
+      su('kit_exportar', JSON.stringify({ pasta: S.pasta, largura: S.larg, cotas: S.cotas, cotas_planta: S.cotasP }));
     });
     q('#renBtn', function () { S.ren = true; renderAll(); var i = $('#renIn'); if (i) { i.focus(); i.select(); } });
     var ri = $('#renIn');
