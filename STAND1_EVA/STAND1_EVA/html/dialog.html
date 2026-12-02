@@ -998,6 +998,7 @@
       <div class="section-label">Cotas na ISO</div>
       <div class="planta-row"><label><input type="checkbox" id="pCotasIso" onchange="saveSettings()"> Gerar também a ISO com cotas</label></div>
       <div class="planta-row"><label><input type="checkbox" id="pCotasPlanta" onchange="saveSettings()"> Gerar também a planta com cotas e área</label></div>
+      <div class="planta-row"><label><input type="checkbox" id="pCotasNiveis" onchange="saveSettings()"> Cotas parciais de altura na ISO (parede + testeira)</label></div>
       <div style="font-size:10.5px;color:#999;margin-top:5px;line-height:1.4">
         Em cada ISO (câmera paralela) sai o arquivo normal e outro com o sufixo <b>- cotas</b>: largura e
         profundidade nas duas arestas da frente do piso e a altura total, no estilo de cotas e na
@@ -1341,6 +1342,7 @@
       if (s.pFolder)                     window.setFolder('pres', s.pFolder);
       if (typeof s.pCorte === 'boolean') document.getElementById('pCorte').checked = s.pCorte;
       if (typeof s.pCotasIso === 'boolean') document.getElementById('pCotasIso').checked = s.pCotasIso;
+      if (typeof s.pCotasNiveis === 'boolean') document.getElementById('pCotasNiveis').checked = s.pCotasNiveis;
       if (typeof s.pCotasPlanta === 'boolean') document.getElementById('pCotasPlanta').checked = s.pCotasPlanta;
       if (typeof s.pCortePct === 'number') document.getElementById('pCortePct').value = s.pCortePct;
       if (typeof s.rbgApiKey === 'string' && s.rbgApiKey) {
@@ -1378,6 +1380,7 @@
       pCorte: document.getElementById('pCorte').checked,
       pCotasIso: document.getElementById('pCotasIso').checked,
       pCotasPlanta: document.getElementById('pCotasPlanta').checked,
+      pCotasNiveis: document.getElementById('pCotasNiveis').checked,
       pCortePct: parseFloat(document.getElementById('pCortePct').value) || 0,
       criticals: document.getElementById('criticals').value
     };
@@ -2305,6 +2308,7 @@
       corte: document.getElementById('pCorte').checked,
       cotas_iso: document.getElementById('pCotasIso').checked,
       cotas_planta: document.getElementById('pCotasPlanta').checked,
+      cotas_niveis: document.getElementById('pCotasNiveis').checked,
       corte_pct: parseFloat(document.getElementById('pCortePct').value) || 0,
       ia: iaStyle, linhas: document.getElementById('pLinhas').value,
       // Substituir só faz sentido com uma cena: várias gravam com o próprio nome.

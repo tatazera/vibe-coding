@@ -135,6 +135,7 @@ module STAND1
           corte:      config.key?(:corte) ? !!config[:corte] : true,
           cotas_iso:  !!config[:cotas_iso],
           cotas_planta: !!config[:cotas_planta],
+          cotas_niveis: !!config[:cotas_niveis],
           corte_pct:  [[(config[:corte_pct] || CORTE_PCT).to_f, 0.0].max, 20.0].min,
           ia:         ia,
           ia_chaves:  ia_info ? ia_info[:chaves] : [],
@@ -206,7 +207,7 @@ module STAND1
           end
           # ISO: além da limpa, a versão com as cotas do estande (mesmo enquadramento de câmera)
           if s[:cotas_iso] && Planta.tipo_camera(s[:view].camera)[:tipo] == :iso
-            CotasIso.com_cotas(s[:model], s[:view], s[:avisos], page.name) { gravar_em.call(caminho_cotas(path)) }
+            CotasIso.com_cotas(s[:model], s[:view], s[:avisos], page.name, s[:cotas_niveis]) { gravar_em.call(caminho_cotas(path)) }
             s[:exported] << "#{page.name} (cotas)"
           end
         rescue => e

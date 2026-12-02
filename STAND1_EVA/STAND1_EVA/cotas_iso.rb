@@ -45,12 +45,12 @@ module STAND1
       M = 1.0 / 0.0254                        # 1 m em polegadas
 
       # Roda o bloco (a gravação da imagem) com as cotas desenhadas; desfaz tudo no fim.
-      def self.com_cotas(model, view, avisos, nome)
+      def self.com_cotas(model, view, avisos, nome, niveis = false)
         model.start_operation('EVA cotas ISO', true)
         cor_antes = aplicar_cor(model)
         begin
           begin
-            construir(model, view, avisos, nome)
+            construir(model, view, avisos, nome, niveis)
           rescue => e
             avisos << "#{nome}: falha nas cotas da ISO (#{e.message})."
           end
@@ -232,7 +232,7 @@ module STAND1
         return nil unless area
         fr     = Planta.frame(cam)
         estado = Planta.novo_estado
-        acc    = { zmin: nil, zmax: nil, n: 0 }
+        acc    = { zmin: nil, zmax: nil, n: 0, topos: [] }
         varrer_paredes(model.entities, Geom::Transformation.new, fr, area, estado, acc)
         avisos << "#{nome}: modelo muito pesado — leitura das paredes interrompida (altura pode estar incompleta)." if estado[:estourou]
         acc[:zmin] ? acc : nil
@@ -258,6 +258,7 @@ module STAND1
             acc[:zmin] = acc[:zmin] ? [acc[:zmin], zs.min].min : zs.min
             acc[:zmax] = acc[:zmax] ? [acc[:zmax], zs.max].max : zs.max
             acc[:n] += 1
+            acc[:topos] << zs.max
           else
             maior = eixos.map { |v| Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) }.max
             next if maior < PAREDE_COMP_MIN_M * M            # não cabe uma parede dentro
@@ -370,7 +371,7 @@ module STAND1
 
       # ── Desenho ───────────────────────────────────────────────────────────────
 
-      def self.construir(model, view, avisos, nome)
+      def self.construir(model, view, avisos, nome, niveis = false)
         box = envoltoria(model, view, avisos, nome)
         unless box
           avisos << "#{nome}: cotas da ISO ignoradas (nenhum estande encontrado no quadro da cena)."
@@ -396,7 +397,18 @@ module STAND1
                        ->(p) { Planta.proj(Geom::Point3d.new(*p), fr)[0] }, alt_z)
 
         ents = model.entities
-        pos.each_value do |c|
+        lista = pos.values
+        if niveis && alt
+          # Níveis de altura: da base até cada topo de parede/testeira, na mesma quina, mais perto do estande.
+          zs = niveis_de_altura(alt[:topos], alt[:zmin], alt[:zmax])
+          if zs.any?
+            c = pos[:alt]
+            ([alt[:zmin]] + zs + [alt[:zmax]]).each_cons(2) do |z0, z1|
+              lista << { a: [c[:a][0], c[:a][1], z0], b: [c[:b][0], c[:b][1], z1], off: c[:off].map { |v| v * 0.5 }, valor: (z1 - z0).abs }
+            end
+          end
+        end
+        lista.each do |c|
           a = Geom::Point3d.new(*c[:a]); b = Geom::Point3d.new(*c[:b])
           dim = ents.add_dimension_linear(a, b, Geom::Vector3d.new(*c[:off]))
           (dim.text = texto_cota(c[:valor])) rescue nil
@@ -404,6 +416,22 @@ module STAND1
           (dim.set_attribute(Planta::ATTR, 'cotas_iso', '1')) rescue nil
         end
         pos
+      end
+
+      NIVEL_JUNTA_M  = 0.03   # topos até 3 cm de diferença são o mesmo nível
+      NIVEL_MIN_M    = 0.15   # nível a menos de 15 cm da base ou do topo geral não ganha cota
+      NIVEL_MAX      = 3      # no máximo 3 níveis intermediários (a imagem não pode virar tabela)
+
+      # Puro. topos: z (polegadas) do topo de cada parede/testeira. Devolve os níveis intermediários,
+      # em ordem crescente, entre a base (zmin) e o topo geral (zmax).
+      def self.niveis_de_altura(topos, zmin, zmax)
+        grupos = []
+        topos.sort.each do |z|
+          g = grupos.last
+          if g && z - g.last <= NIVEL_JUNTA_M * M then g << z else grupos << [z] end
+        end
+        medios = grupos.map { |g| g.sort[g.size / 2] }
+        medios.select { |z| z - zmin >= NIVEL_MIN_M * M && zmax - z >= NIVEL_MIN_M * M }.first(NIVEL_MAX)
       end
 
       # Pontos nas extremidades (como na ISO de referência), quando o SketchUp deixa pela API.

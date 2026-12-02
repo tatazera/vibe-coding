@@ -13,7 +13,7 @@
     tema: 'dark', dicas: true, sb: false, dt: false, log: false, ren: false, conf: false,
     ks: null, projeto: '', versao: '', upd: null,
     act: { run: false, txt: '', pct: 0 }, hist: [], pend: null,
-    pasta: '', larg: 3840, cotas: true, cotasP: true, expo: null,
+    pasta: '', larg: 3840, cotas: true, cotasP: true, niveis: false, expo: null,
     pl: null, plMsg: null, tomada: false
   };
 
@@ -185,7 +185,16 @@
   }
   function tabArtes() { return legado('Mapa de Artes', 'mapa', 'Peças, revisões (R00, R01) e o PDF continuam lá, com tudo o que você já usa.'); }
   function tabRender() { return legado('Render IA', 'render', 'Os prompts por cena e o arquivo .txt continuam lá.'); }
-  function tabExp() { return legado('Exportar', 'pres', 'Exportar cenas, o corte automático, as cotas da ISO e a planta continuam lá.'); }
+  function tabExp() {
+    var a = curAmb(); if (!a) return '';
+    var arq = arquivosKit().filter(function (x) { return x.pasta === a.nome.replace(/[\\\/:*?"<>|]/g, '_'); });
+    var run = S.act.run, extra = (S.cotas ? arq.filter(function (x) { return x.tipo === 'iso'; }).length : 0) + (S.cotasP ? arq.filter(function (x) { return x.tipo === 'planta'; }).length : 0);
+    return '<div class="stack"><section class="card"><div class="card-h"><h3>Neste ambiente</h3><span class="hint">' + (arq.length + extra) + ' imagens</span></div><div class="card-b">' +
+      (arq.length ? '<div class="hint" style="margin-bottom:8px">Pasta: <b style="font-weight:600;color:var(--fg)">' + esc(a.nome.replace(/[\\\/:*?"<>|]/g, '_')) + '</b> em ' + esc(S.pasta || 'nenhuma pasta escolhida') + '</div>' +
+        '<div class="hint">' + esc(arq.map(function (x) { return x.arq; }).join(' · ')) + (extra ? ' · + ' + extra + ' com cotas' : '') + '</div>' : '<p class="hint" style="margin:0">Este ambiente não tem cenas para exportar.</p>') +
+      '</div></section><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="expAmb"' + (run || !arq.length ? ' disabled' : '') + '>' + I('export') + 'Exportar este ambiente</button>' +
+      '<button class="btn ghost" id="expCfg">Pasta, largura e cotas</button></div></div>';
+  }
 
   function details(a) {
     var c = null; a.cenas.forEach(function (x) { if (x.sid === S.sel) c = x; });
@@ -267,6 +276,7 @@
       opt('Pasta do kit', 'Cada ambiente vira uma subpasta com o nome completo.', '<div style="display:flex;gap:8px;align-items:center;min-width:0"><span class="hint" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px" title="' + esc(S.pasta) + '">' + esc(S.pasta || 'Nenhuma escolhida') + '</span><button class="btn sm" id="pastaBtn">' + I('folder') + 'Escolher</button></div>') +
       opt('Largura das imagens', 'A altura segue a proporção de cada cena.', '<select id="largSel">' + [[3840, '3840 px (4K)'], [2560, '2560 px'], [1920, '1920 px']].map(function (r) { return '<option value="' + r[0] + '"' + (S.larg === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>') +
       opt('ISO também com cotas', 'Gera a ISO limpa e uma segunda "ISO - cotas" com largura, profundidade e altura.', '<label class="sw"><input type="checkbox" id="cotasSw"' + (S.cotas ? ' checked' : '') + '><i></i></label>') +
+      opt('Cotas parciais de altura na ISO', 'Além da altura geral, cota cada nível: parede até a testeira (ex.: 2,50 m + 0,70 m). Só aparece na ISO com cotas.', '<label class="sw"><input type="checkbox" id="niveisSw"' + (S.niveis ? ' checked' : '') + '><i></i></label>') +
       opt('Planta também com cotas', 'Gera a planta limpa e uma segunda "PLANTA - cotas" com largura, profundidade e a área do piso.', '<label class="sw"><input type="checkbox" id="cotasPSw"' + (S.cotasP ? ' checked' : '') + '><i></i></label>') +
       '</div></section>' +
       '<section class="card"><div class="card-h"><h3>Planta</h3><button class="btn ghost sm" id="xAjustar">Cores e tamanhos</button></div><div class="card-b">' +
@@ -427,15 +437,22 @@
     });
     bindPlanta();
     q('#expKit', function () { S.view = 'proj'; S.ptab = 'exp'; renderAll(); });
+    q('#expCfg', function () { S.view = 'proj'; S.ptab = 'exp'; renderAll(); });
+    q('#expAmb', function () {
+      if (!S.pasta) { toast('Escolha a pasta do kit primeiro'); S.view = 'proj'; S.ptab = 'exp'; renderAll(); return; }
+      S.expo = null; S.act = { run: true, txt: 'Preparando a exportação…', pct: 0 }; log('info', 'Exportando o ambiente ' + (curAmb() ? curAmb().nome : '')); renderAll();
+      su('kit_exportar', JSON.stringify({ pasta: S.pasta, largura: S.larg, cotas: S.cotas, cotas_planta: S.cotasP, cotas_niveis: S.niveis, ambientes: [S.amb] }));
+    });
     q('#pastaBtn', function () { su('kit_pasta_escolher'); });
     var ls = $('#largSel'); if (ls) ls.onchange = function () { S.larg = parseInt(ls.value, 10) || 3840; };
     var cs = $('#cotasSw'); if (cs) cs.onchange = function () { S.cotas = cs.checked; renderAll(); };
+    var nv = $('#niveisSw'); if (nv) nv.onchange = function () { S.niveis = nv.checked; };
     var cp = $('#cotasPSw'); if (cp) cp.onchange = function () { S.cotasP = cp.checked; renderAll(); };
     q('#goExp', function () {
       if (!S.pasta) { toast('Escolha a pasta do kit primeiro'); return; }
       S.expo = null; S.act = { run: true, txt: 'Preparando a exportação…', pct: 0 };
       log('info', 'Exportação do kit iniciada'); renderAll();
-      su('kit_exportar', JSON.stringify({ pasta: S.pasta, largura: S.larg, cotas: S.cotas, cotas_planta: S.cotasP }));
+      su('kit_exportar', JSON.stringify({ pasta: S.pasta, largura: S.larg, cotas: S.cotas, cotas_planta: S.cotasP, cotas_niveis: S.niveis }));
     });
     q('#renBtn', function () { S.ren = true; renderAll(); var i = $('#renIn'); if (i) { i.focus(); i.select(); } });
     var ri = $('#renIn');
