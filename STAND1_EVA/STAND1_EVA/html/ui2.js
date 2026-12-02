@@ -12,7 +12,8 @@
     view: 'amb', amb: null, tab: 'cenas', ptab: 'kit', sel: null, filter: '',
     tema: 'dark', dicas: true, sb: false, dt: false, log: false, ren: false, conf: false,
     ks: null, projeto: '', versao: '', upd: null,
-    act: { run: false, txt: '', pct: 0 }, hist: [], pend: null
+    act: { run: false, txt: '', pct: 0 }, hist: [], pend: null,
+    pasta: '', larg: 3840, cotas: true, expo: null
   };
 
   /* ---------- utilidades ---------- */
@@ -209,20 +210,20 @@
   /* ----- projeto ----- */
   function projMain() {
     var l = ambs(), pr = l.filter(pronto).length;
-    var tabs = [['kit', 'Kit', l.length], ['pre', 'Predefinição', null], ['logos', 'Logos', null], ['ui', 'Interface', null]];
+    var tabs = [['kit', 'Kit', l.length], ['pre', 'Predefinição', null], ['logos', 'Logos', null], ['exp', 'Exportar kit', null], ['ui', 'Interface', null]];
     return '<div class="mh"><div class="crumb"><span>Projeto</span></div>' +
       '<div class="mh-r"><div style="min-width:0"><h1>' + esc(S.projeto || 'Projeto') + '</h1><div class="meta">' +
         '<span><b class="num">' + l.length + '</b> ambientes</span><span><b class="num">' + totalCenas() + '</b> cenas no kit</span>' +
         (l.length ? (pr === l.length ? '<span class="chip ok nrm">' + I('check') + 'Tudo pronto</span>' : '<span class="chip warn nrm">' + I('alert') + (l.length - pr) + ' com aviso</span>') : '') +
-      '</div></div><div class="acts"><button class="btn pri" id="expKit" disabled title="Chega na próxima etapa">' + I('export') + 'Exportar kit completo</button></div></div></div>' +
+      '</div></div><div class="acts"><button class="btn pri" id="expKit">' + I('export') + 'Exportar kit completo</button></div></div></div>' +
       '<nav class="tabs">' + tabs.map(function (t) {
         return '<button class="tab' + (S.ptab === t[0] ? ' on' : '') + '" data-ptab="' + t[0] + '">' + t[1] + (t[2] != null ? '<span class="badge num">' + t[2] + '</span>' : '') + '</button>';
-      }).join('') + '</nav><div class="pane">' + ({ kit: projKit, pre: projPre, logos: projLogos, ui: projUi }[S.ptab])() + '</div>';
+      }).join('') + '</nav><div class="pane">' + ({ kit: projKit, pre: projPre, logos: projLogos, exp: projExp, ui: projUi }[S.ptab])() + '</div>';
   }
   function projKit() {
     var l = ambs();
     if (!l.length) return '<div class="empty">' + I('layers') + '<b>Nenhum ambiente ainda</b><span>As cenas do modelo viram ambientes aqui.</span></div>';
-    return '<div class="stack"><div class="cta"><div><b>Kit para o Canva</b><span class="tip">Uma pasta por ambiente e um dados.csv para o Criar em massa. A exportação chega na próxima etapa.</span></div></div>' +
+    return '<div class="stack"><div class="cta"><div><b>Kit para o Canva</b><span class="tip">Uma pasta por ambiente e um dados.csv para o Criar em massa. Na aba Exportar kit você escolhe a pasta e gera as imagens.</span></div></div>' +
       '<section class="card tw"><table class="tbl"><thead><tr><th>Ambiente</th><th>Cenas</th><th></th></tr></thead><tbody>' +
       l.map(function (a) {
         var ch = '<div style="display:flex;gap:4px">' + ['iso', 'planta', 'vista'].filter(function (t) { return tem(a, t); }).map(function (t) { return '<span class="chip ' + t + '">' + TIPO[t] + '</span>'; }).join('') + '</div>';
@@ -230,6 +231,46 @@
           '<td>' + (pronto(a) ? '<span class="chip ok nrm">' + I('check') + 'Pronto</span>' : '<span class="chip warn nrm">' + I('alert') + 'Atenção</span>') + '</td></tr>';
       }).join('') + '</tbody></table></section>' +
       '<div><button class="btn ghost sm" id="refazer">' + (S.conf ? 'Confirmar: descartar as minhas correções' : 'Voltar ao agrupamento automático') + '</button></div></div>';
+  }
+  // Nome de arquivo no kit: ISO/PLANTA sem número quando há uma só; várias (e VISTA) numeradas.
+  // Tem que ficar igual a Kit.plano_exportacao (kit.rb).
+  function arquivosKit() {
+    var out = [];
+    ambs().forEach(function (a) {
+      if (!a.chave) return;
+      ['iso', 'planta', 'vista'].forEach(function (t) {
+        var cs = a.cenas.filter(function (c) { return c.tipo_sym === t; });
+        cs.forEach(function (c, i) {
+          var rot = TIPO[t].toUpperCase();
+          out.push({ pasta: a.nome.replace(/[\\\/:*?"<>|]/g, '_'), arq: ((cs.length > 1 || t === 'vista') ? rot + ' ' + pad(i + 1) : rot) + '.png', tipo: t });
+        });
+      });
+    });
+    return out;
+  }
+  function projExp() {
+    var arq = arquivosKit(), pastas = {}, ordem = [];
+    arq.forEach(function (x) { if (!pastas[x.pasta]) { pastas[x.pasta] = []; ordem.push(x.pasta); } pastas[x.pasta].push(x.arq); });
+    var cotasN = S.cotas ? arq.filter(function (x) { return x.tipo === 'iso'; }).length : 0;
+    var run = S.act.run, e = S.expo;
+    function opt(l, d, ctl) { return '<div class="opt"><div class="l"><b>' + l + '</b><span class="tip">' + d + '</span></div>' + ctl + '</div>'; }
+    var res = '';
+    if (e && !run) {
+      var falhas = (e.failed || []).map(function (f) { return f.name; }).join(', ');
+      res = e.ok === false ? '<div class="callout warn">' + I('alert') + '<div><b>Não exportou</b><br>' + esc(e.error || '') + '</div></div>'
+        : '<div class="callout ' + (falhas ? 'warn' : 'ok') + '">' + I(falhas ? 'alert' : 'check') + '<div><b>' + e.exported.length + ' imagens gravadas</b><br>' + esc(e.folder || '') +
+          (falhas ? '<br>Falharam: ' + esc(falhas) : '') + ((e.avisos || []).length ? '<br>' + esc(e.avisos.join(' · ')) : '') + '</div></div>';
+    }
+    return '<div class="stack">' + res +
+      '<section class="card"><div class="card-b">' +
+      opt('Pasta do kit', 'Cada ambiente vira uma subpasta com o nome completo.', '<div style="display:flex;gap:8px;align-items:center;min-width:0"><span class="hint" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px" title="' + esc(S.pasta) + '">' + esc(S.pasta || 'Nenhuma escolhida') + '</span><button class="btn sm" id="pastaBtn">' + I('folder') + 'Escolher</button></div>') +
+      opt('Largura das imagens', 'A altura segue a proporção de cada cena.', '<select id="largSel">' + [[3840, '3840 px (4K)'], [2560, '2560 px'], [1920, '1920 px']].map(function (r) { return '<option value="' + r[0] + '"' + (S.larg === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>') +
+      opt('ISO também com cotas', 'Gera a ISO limpa e uma segunda "ISO - cotas" com largura, profundidade e altura.', '<label class="sw"><input type="checkbox" id="cotasSw"' + (S.cotas ? ' checked' : '') + '><i></i></label>') +
+      '</div></section>' +
+      '<section class="card"><div class="card-h"><h3>O que será gravado</h3><span class="hint">' + (arq.length + cotasN) + ' imagens · ' + ordem.length + ' pastas</span></div><div class="card-b">' +
+      (ordem.length ? ordem.map(function (p) { return '<div style="padding:4px 0"><b style="font-weight:600">' + '<span style="margin-right:8px;display:inline-block;vertical-align:-3px">' + I('folder') + '</span>' + esc(p) + '</b><div class="hint" style="padding-left:22px">' + esc(pastas[p].join(' · ')) + '</div></div>'; }).join('') : '<p class="hint" style="margin:0">Nenhum ambiente com cenas.</p>') +
+      '</div></section>' +
+      '<div><button class="btn pri" id="goExp"' + (run || !arq.length ? ' disabled' : '') + '>' + I('export') + (run ? 'Exportando…' : 'Exportar kit') + '</button></div></div>';
   }
   function projPre() { return legado('Predefinição de exportação', 'pres', 'Fundo, resolução, corte automático, cotas e planta continuam lá.'); }
   function projLogos() { return legado('Logos', 'logos', 'Remover fundo, recolorir e exportar o PNG continuam lá.'); }
@@ -326,6 +367,16 @@
       if (!S.conf) { S.conf = true; renderAll(); setTimeout(function () { if (S.conf) { S.conf = false; renderAll(); } }, 4000); }
       else { S.conf = false; S.pend = 'Correções descartadas: voltou ao agrupamento automático'; su('kit_refazer'); }
     });
+    q('#expKit', function () { S.view = 'proj'; S.ptab = 'exp'; renderAll(); });
+    q('#pastaBtn', function () { su('kit_pasta_escolher'); });
+    var ls = $('#largSel'); if (ls) ls.onchange = function () { S.larg = parseInt(ls.value, 10) || 3840; };
+    var cs = $('#cotasSw'); if (cs) cs.onchange = function () { S.cotas = cs.checked; renderAll(); };
+    q('#goExp', function () {
+      if (!S.pasta) { toast('Escolha a pasta do kit primeiro'); return; }
+      S.expo = null; S.act = { run: true, txt: 'Preparando a exportação…', pct: 0 };
+      log('info', 'Exportação do kit iniciada'); renderAll();
+      su('kit_exportar', JSON.stringify({ pasta: S.pasta, largura: S.larg, cotas: S.cotas }));
+    });
     q('#renBtn', function () { S.ren = true; renderAll(); var i = $('#renIn'); if (i) { i.focus(); i.select(); } });
     var ri = $('#renIn');
     if (ri) {
@@ -411,6 +462,20 @@
     else if (t === 'pres') { S.view = 'amb'; S.tab = 'exp'; }
     renderAll();
   };
+  window.kitPasta = function (p) { S.pasta = p || ''; renderAll(); };
+  window.kitPlano = function (pl) { S.plano = pl; };
+  window.exportProgress = function (feito, nome, erro) {
+    var tot = arquivosKit().length || feito;
+    S.act = { run: true, txt: 'Exportando ' + feito + '/' + tot + ' · ' + nome, pct: Math.min(100, Math.round(feito * 100 / tot)) };
+    if (erro) log('warn', 'Falhou em ' + nome);
+    renderAll();
+  };
+  window.exportDone = function (r) {
+    S.act = { run: false, txt: '', pct: 0 }; S.expo = r;
+    if (r.ok === false) log('err', 'Exportação: ' + r.error);
+    else log((r.failed && r.failed.length) ? 'warn' : 'ok', r.exported.length + ' imagens gravadas em ' + r.folder);
+    renderAll();
+  };
   var sujoT = null;
   window.mapaSujo = function () { clearTimeout(sujoT); sujoT = setTimeout(function () { su('kit_estado'); }, 900); };
 
@@ -419,4 +484,5 @@
   renderAll();
   su('ux_get');
   su('kit_estado');
+  su('kit_pasta');
 })();

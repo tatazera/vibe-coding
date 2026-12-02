@@ -83,6 +83,9 @@ module STAND1
       @dialog.add_action_callback('kit_renomear')        { |_, msg| Kit.renomear(msg, @dialog) }
       @dialog.add_action_callback('kit_ignorar')         { |_, msg| Kit.ignorar(msg, @dialog) }
       @dialog.add_action_callback('kit_refazer')         { |_, _|   Kit.refazer(@dialog) }
+      @dialog.add_action_callback('kit_pasta_escolher')  { |_, _|   Kit.escolher_pasta(@dialog) }
+      @dialog.add_action_callback('kit_pasta')           { |_, _|   Kit.enviar_pasta(@dialog) }
+      @dialog.add_action_callback('kit_exportar')        { |_, msg| exportar_kit(msg) }
       @dialog.add_action_callback('ux_get')              { |_, _|   enviar_ux }
       @dialog.add_action_callback('ux_set')              { |_, msg| salvar_ux(msg) }
       @dialog.add_action_callback('ui_trocar')           { |_, msg| trocar_ui(msg) }
@@ -479,6 +482,16 @@ module STAND1
         return
       end
       exportar_proxima
+    rescue => e
+      @dialog.execute_script("window.exportDone(#{ { ok: false, error: e.message }.to_json })")
+    end
+
+    # Exporta o kit: pasta por ambiente, um arquivo por cena (ver Kit.plano_exportacao).
+    def self.exportar_kit(msg)
+      cfg = Kit.config_exportacao(msg)
+      @dialog.execute_script("window.kitPlano(#{ { arquivos: cfg[:arquivos], avisos: cfg[:avisos_kit] }.to_json })")
+      return @dialog.execute_script("window.exportDone(#{ { ok: false, error: 'Nenhuma cena para exportar.' }.to_json })") if cfg[:scenes].empty?
+      handle_export(cfg.to_json)
     rescue => e
       @dialog.execute_script("window.exportDone(#{ { ok: false, error: e.message }.to_json })")
     end

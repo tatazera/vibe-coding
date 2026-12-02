@@ -2,6 +2,7 @@
 # exporter.rb — Exportação de Scenes para PNG (render IA ou apresentação/plantas)
 
 require 'tmpdir'
+require 'fileutils'
 
 module STAND1
   module EVA
@@ -129,6 +130,7 @@ module STAND1
           bg:         config[:background] || 'black',
           resolution: config[:resolution] || { width: 3840, height: 2160 },
           replace:    config[:replace],
+          destinos:   (config[:destinos].is_a?(Hash) ? config[:destinos].each_with_object({}) { |(k, v), h| h[k.to_s] = v.to_s } : {}),
           planta:     Planta.normalizar_cfg(config[:planta]),
           corte:      config.key?(:corte) ? !!config[:corte] : true,
           cotas_iso:  !!config[:cotas_iso],
@@ -255,6 +257,16 @@ module STAND1
         alvo = s[:replace].to_s
         if !alvo.empty? && s[:pages].length == 1
           return File.join(s[:folder], File.basename(alvo))
+        end
+        rel = s[:destinos] && s[:destinos][page.name]
+        if rel && !rel.empty?
+          # Kit: "AMBIENTE/ISO 01" (relativo à pasta escolhida; sem ../ e sem caminho absoluto)
+          partes = rel.split('/').map { |x| x.strip }.reject { |x| x.empty? || x == '.' || x == '..' }
+          unless partes.empty?
+            destino = File.join(s[:folder], *partes) + '.png'
+            FileUtils.mkdir_p(File.dirname(destino))
+            return destino
+          end
         end
         safe_name = page.name.gsub(/[\\\/:\*\?"<>\|]/, '_')
         File.join(s[:folder], "#{safe_name}.png")

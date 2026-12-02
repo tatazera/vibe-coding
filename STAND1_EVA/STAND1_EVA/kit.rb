@@ -168,6 +168,71 @@ module STAND1
         av
       end
 
+      # ── Exportação do kit (etapa 2): pasta por ambiente, arquivo por tipo ─────────
+
+      def self.pasta_segura(nome)
+        n = nome.to_s.gsub(/[\\\/:\*\?"<>\|]/, '_').strip.sub(/[. ]+\z/, '')
+        n.empty? ? '_' : n
+      end
+
+      # { destinos: { 'nome da cena' => 'AMBIENTE/ISO 01' }, scenes: [...], avisos: [...], arquivos: [...] }
+      # ISO e PLANTA saem sem número quando há uma só no ambiente; várias (ou VISTA) saem numeradas.
+      def self.plano_exportacao(res)
+        destinos = {}; arquivos = []; avisos = []
+        res[:ambientes].each do |a|
+          if a[:chave].to_s.empty?
+            avisos << "Cenas sem ambiente ficaram de fora (#{a[:cenas].size}): escolha um ambiente para elas."
+            next
+          end
+          pasta = pasta_segura(a[:nome])
+          %i[iso planta vista].each do |t|
+            cs = a[:cenas].select { |c| c[:tipo_sym] == t }
+            rot = NOME_TIPO[t].to_s.upcase
+            cs.each_with_index do |c, i|
+              base = (cs.size > 1 || t == :vista) ? format('%s %02d', rot, i + 1) : rot
+              destinos[c[:nome]] = "#{pasta}/#{base}"
+              arquivos << { ambiente: a[:nome], pasta: pasta, arquivo: "#{base}.png", cena: c[:nome], tipo: t.to_s }
+            end
+          end
+        end
+        { destinos: destinos, scenes: destinos.keys, avisos: avisos, arquivos: arquivos }
+      end
+
+      def self.escolher_pasta(dlg)
+        model = Sketchup.active_model
+        atual = STAND1::EVA.read_project_text(model, 'kit_pasta').to_s
+        ini = File.directory?(atual) ? atual : (STAND1::EVA.ultima_pasta('kit') rescue '')
+        dir = UI.select_directory(title: 'Pasta do kit (uma subpasta por ambiente)', directory: ini.to_s)
+        return unless dir && File.directory?(dir)
+        STAND1::EVA.write_project_text(model, 'kit_pasta', dir)
+        dlg.execute_script("window.kitPasta(#{dir.tr('\\', '/').to_json})") if dlg
+      end
+
+      def self.enviar_pasta(dlg)
+        atual = STAND1::EVA.read_project_text(Sketchup.active_model, 'kit_pasta').to_s
+        dlg.execute_script("window.kitPasta(#{(File.directory?(atual) ? atual.tr('\\', '/') : '').to_json})") if dlg
+      end
+
+      # Monta a config do Exporter para o kit inteiro (ou só os ambientes pedidos).
+      def self.config_exportacao(msg)
+        model = Sketchup.active_model
+        cfg = parse(msg)
+        res = agrupar(cenas(model), carregar(model))
+        if cfg['ambientes'].is_a?(Array) && !cfg['ambientes'].empty?
+          quer = cfg['ambientes'].map { |x| x.to_s }
+          res[:ambientes] = res[:ambientes].select { |a| quer.include?(a[:chave]) }
+        end
+        plano = plano_exportacao(res)
+        larg = [[cfg['largura'].to_i, 1280].max, 8192].min
+        larg = 3840 if cfg['largura'].to_i <= 0
+        pasta = cfg['pasta'].to_s
+        pasta = STAND1::EVA.read_project_text(model, 'kit_pasta').to_s if pasta.empty?
+        { mode: 'presentation', scenes: plano[:scenes], destinos: plano[:destinos], folder: pasta,
+          resolution: { width: larg, height: (larg * 9 / 16) }, background: 'white',
+          planta: Planta.cfg_projeto(model), corte: true, cotas_iso: cfg['cotas'] != false,
+          ia: false, avisos_kit: plano[:avisos], arquivos: plano[:arquivos] }
+      end
+
       # ── Ações da tela de revisão ──────────────────────────────────────────────
 
       def self.enviar(dlg, foco = nil)
