@@ -46,7 +46,10 @@ module STAND1
       def self.nome_ambiente(nome_cena)
         s = nome_cena.to_s.gsub(PALAVRAS_TIPO, ' ')
         s = s.gsub(/\s+/, ' ').strip
-        s.gsub(/\A[\s\-_–—:\/]+|[\s\-_–—:\/]+\z/, '').strip
+        s = s.gsub(/\A[\s\-_–—:\/]+|[\s\-_–—:\/]+\z/, '').strip
+        # Número depois do nome = outra vista da mesma categoria do mesmo ambiente ("ARENA 2").
+        sem = s.sub(/\s+\d{1,2}\z/, '').strip
+        sem.empty? ? s : sem
       end
 
       # Tipo do kit a partir do tipo de câmera do EVA (Planta.tipo_camera).

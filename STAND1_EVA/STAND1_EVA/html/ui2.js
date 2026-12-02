@@ -13,7 +13,8 @@
     tema: 'dark', dicas: true, sb: false, dt: false, log: false, ren: false, conf: false,
     ks: null, projeto: '', versao: '', upd: null,
     act: { run: false, txt: '', pct: 0 }, hist: [], pend: null,
-    pasta: '', larg: 3840, cotas: true, expo: null
+    pasta: '', larg: 3840, cotas: true, expo: null,
+    pl: null, plMsg: null, tomada: false
   };
 
   /* ---------- utilidades ---------- */
@@ -210,7 +211,7 @@
   /* ----- projeto ----- */
   function projMain() {
     var l = ambs(), pr = l.filter(pronto).length;
-    var tabs = [['kit', 'Kit', l.length], ['pre', 'Predefinição', null], ['logos', 'Logos', null], ['exp', 'Exportar kit', null], ['ui', 'Interface', null]];
+    var tabs = [['kit', 'Kit', l.length], ['planta', 'Planta e elétrica', null], ['pre', 'Predefinição', null], ['logos', 'Logos', null], ['exp', 'Exportar kit', null], ['ui', 'Interface', null]];
     return '<div class="mh"><div class="crumb"><span>Projeto</span></div>' +
       '<div class="mh-r"><div style="min-width:0"><h1>' + esc(S.projeto || 'Projeto') + '</h1><div class="meta">' +
         '<span><b class="num">' + l.length + '</b> ambientes</span><span><b class="num">' + totalCenas() + '</b> cenas no kit</span>' +
@@ -218,7 +219,7 @@
       '</div></div><div class="acts"><button class="btn pri" id="expKit">' + I('export') + 'Exportar kit completo</button></div></div></div>' +
       '<nav class="tabs">' + tabs.map(function (t) {
         return '<button class="tab' + (S.ptab === t[0] ? ' on' : '') + '" data-ptab="' + t[0] + '">' + t[1] + (t[2] != null ? '<span class="badge num">' + t[2] + '</span>' : '') + '</button>';
-      }).join('') + '</nav><div class="pane">' + ({ kit: projKit, pre: projPre, logos: projLogos, exp: projExp, ui: projUi }[S.ptab])() + '</div>';
+      }).join('') + '</nav><div class="pane">' + ({ kit: projKit, pre: projPre, logos: projLogos, exp: projExp, planta: projPlanta, ui: projUi }[S.ptab])() + '</div>';
   }
   function projKit() {
     var l = ambs();
@@ -267,10 +268,66 @@
       opt('Largura das imagens', 'A altura segue a proporção de cada cena.', '<select id="largSel">' + [[3840, '3840 px (4K)'], [2560, '2560 px'], [1920, '1920 px']].map(function (r) { return '<option value="' + r[0] + '"' + (S.larg === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>') +
       opt('ISO também com cotas', 'Gera a ISO limpa e uma segunda "ISO - cotas" com largura, profundidade e altura.', '<label class="sw"><input type="checkbox" id="cotasSw"' + (S.cotas ? ' checked' : '') + '><i></i></label>') +
       '</div></section>' +
+      '<section class="card"><div class="card-h"><h3>Planta</h3><button class="btn ghost sm" id="xAjustar">Cores e tamanhos</button></div><div class="card-b">' +
+      (S.pl ? opt('Projeções acima do corte', 'Nas plantas do kit.', sw('xProj', S.pl.proj)) + opt('Grid de 1 m', 'Nas plantas do kit.', sw('xGrid', S.pl.grid)) +
+        opt('Elétrica + legenda', 'Símbolos, fita LED e legenda nas plantas do kit.', sw('xEle', S.pl.ele)) : '<p class="hint" style="margin:0">Lendo…</p>') +
+      '</div></section>' +
       '<section class="card"><div class="card-h"><h3>O que será gravado</h3><span class="hint">' + (arq.length + cotasN) + ' imagens · ' + ordem.length + ' pastas</span></div><div class="card-b">' +
       (ordem.length ? ordem.map(function (p) { return '<div style="padding:4px 0"><b style="font-weight:600">' + '<span style="margin-right:8px;display:inline-block;vertical-align:-3px">' + I('folder') + '</span>' + esc(p) + '</b><div class="hint" style="padding-left:22px">' + esc(pastas[p].join(' · ')) + '</div></div>'; }).join('') : '<p class="hint" style="margin:0">Nenhum ambiente com cenas.</p>') +
       '</div></section>' +
       '<div><button class="btn pri" id="goExp"' + (run || !arq.length ? ' disabled' : '') + '>' + I('export') + (run ? 'Exportando…' : 'Exportar kit') + '</button></div></div>';
+  }
+  /* ----- planta e elétrica (mesma configuração por projeto da interface clássica) ----- */
+  var POS_LEG = [['auto', 'Automática'], ['direita', 'À direita da planta'], ['esquerda', 'À esquerda da planta'], ['cima', 'Acima da planta'], ['baixo', 'Abaixo da planta'],
+    ['sup_esq', 'Canto sup. esquerdo'], ['sup_dir', 'Canto sup. direito'], ['inf_esq', 'Canto inf. esquerdo'], ['inf_dir', 'Canto inf. direito']];
+  var ESC_DES = [[0.5, '50%'], [0.75, '75%'], [1, 'Auto'], [1.25, '125%'], [1.5, '150%'], [2, '200%'], [3, '300%']];
+  function plSet(k, v) { if (!S.pl) return; S.pl[k] = v; su('planta_save_cfg', JSON.stringify(S.pl)); }
+  function sw(id, on) { return '<label class="sw"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '><i></i></label>'; }
+  function cor(id, v) { return '<input type="color" id="' + id + '" value="' + esc(v) + '" style="width:36px;height:28px;padding:0;border:1px solid var(--line2);border-radius:8px;background:none;cursor:pointer">'; }
+  function selOpts(id, lista, atual) {
+    return '<select id="' + id + '">' + lista.map(function (r) { return '<option value="' + r[0] + '"' + (String(r[0]) === String(atual) ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>';
+  }
+  function projPlanta() {
+    var c = S.pl;
+    if (!c) return '<div class="empty">' + I('layers') + '<b>Lendo a configuração…</b></div>';
+    function opt(l, d, ctl) { return '<div class="opt"><div class="l"><b>' + l + '</b><span class="tip">' + d + '</span></div>' + ctl + '</div>'; }
+    function linha(l, d, id, on, cid, cv) { return opt(l, d, '<div style="display:flex;gap:10px;align-items:center">' + (cid ? cor(cid, cv) : '') + sw(id, on) + '</div>'); }
+    return '<div class="stack">' +
+      (S.plMsg ? '<div class="callout ' + (S.plMsg.ok ? 'ok' : '') + '">' + I(S.plMsg.ok ? 'check' : 'alert') + '<div>' + esc(S.plMsg.t) + '</div></div>' : '') +
+      '<section class="card"><div class="card-h"><h3>O que sai na planta</h3><span class="hint">vale na exportação, por projeto</span></div><div class="card-b">' +
+      linha('Projeções acima do corte', 'Tracejado das estruturas acima da linha de corte.', 'plProj', c.proj, 'plCorProj', c.corProj) +
+      linha('Grid de 1 m no piso', 'Linhas de 1 m sobre o piso.', 'plGrid', c.grid, 'plCorGrid', c.corGrid) +
+      linha('Elétrica + legenda', 'Símbolos de elétrica, fita LED e a tabela de legenda.', 'plEle', c.ele, 'plCorEle', c.corEle) +
+      '</div></section>' +
+      '<section class="card"><div class="card-h"><h3>Elétrica e legenda</h3></div><div class="card-b">' +
+      opt('Cor da fita LED', 'Linha de traço e ponto.', cor('plCorFita', c.corFita)) +
+      opt('Cor do texto da legenda', 'Letras e linhas da tabela.', cor('plCorTexto', c.corTexto)) +
+      opt('Espessura e tamanho', 'Linhas, símbolos e legenda já crescem com a planta; isto multiplica por cima.', selOpts('plEsc', ESC_DES, parseFloat(c.escDesenho) || 1)) +
+      opt('Posição da legenda', 'Lado da planta ou canto da imagem.', selOpts('plPos', POS_LEG, c.posLegenda || 'auto')) +
+      opt('Leitura das peças', 'Memorial usa as tags ESTRUTURAS/ELÉTRICA. Livre projeta o que estiver acima do corte, sem ler tags (só afeta as projeções).', '<div class="seg"><button data-plmodo="memorial" class="' + (c.modo !== 'livre' ? 'on' : '') + '">Memorial</button><button data-plmodo="livre" class="' + (c.modo === 'livre' ? 'on' : '') + '">Livre</button></div>') +
+      '</div></section>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+        '<button class="btn" id="plTomada">' + (S.tomada ? 'Sair da tomada' : '＋ Tomada') + '</button>' +
+        '<button class="btn" id="plAplicar">Aplicar na cena</button>' +
+        '<button class="btn ghost" id="plLimpar">Limpar</button>' +
+        '<button class="btn ghost" id="plIgnorar" title="Tira (ou devolve) da planta as peças selecionadas no SketchUp">Ignorar seleção</button></div>' +
+      '<p class="hint tip" style="margin:0">Age só em cenas de topo paralelo. Tomada: clique no piso; ↑↓ troca o tipo, ←→ gira, + − tamanho, Esc sai. O DXF fica de fora daqui por enquanto.</p></div>';
+  }
+  function bindPlanta() {
+    [['plProj', 'proj'], ['plGrid', 'grid'], ['plEle', 'ele'], ['xProj', 'proj'], ['xGrid', 'grid'], ['xEle', 'ele']].forEach(function (p) {
+      var e = $('#' + p[0]); if (e) e.onchange = function () { plSet(p[1], e.checked); renderAll(); };
+    });
+    [['plCorProj', 'corProj'], ['plCorGrid', 'corGrid'], ['plCorEle', 'corEle'], ['plCorFita', 'corFita'], ['plCorTexto', 'corTexto']].forEach(function (p) {
+      var e = $('#' + p[0]); if (e) e.onchange = function () { plSet(p[1], e.value); };
+    });
+    var es = $('#plEsc'); if (es) es.onchange = function () { plSet('escDesenho', parseFloat(es.value) || 1); };
+    var ps = $('#plPos'); if (ps) ps.onchange = function () { plSet('posLegenda', ps.value); };
+    $$('[data-plmodo]').forEach(function (b) { b.onclick = function () { plSet('modo', b.getAttribute('data-plmodo')); renderAll(); }; });
+    q('#plTomada', function () { su('planta_tomada'); });
+    q('#plAplicar', function () { if (S.pl) { S.plMsg = { ok: true, t: 'Aplicando planta na cena atual…' }; renderAll(); su('planta_preview', JSON.stringify(S.pl)); } });
+    q('#plLimpar', function () { su('planta_limpar'); });
+    q('#plIgnorar', function () { su('planta_ignorar'); });
+    q('#xAjustar', function () { S.view = 'proj'; S.ptab = 'planta'; renderAll(); });
   }
   function projPre() { return legado('Predefinição de exportação', 'pres', 'Fundo, resolução, corte automático, cotas e planta continuam lá.'); }
   function projLogos() { return legado('Logos', 'logos', 'Remover fundo, recolorir e exportar o PNG continuam lá.'); }
@@ -367,6 +424,7 @@
       if (!S.conf) { S.conf = true; renderAll(); setTimeout(function () { if (S.conf) { S.conf = false; renderAll(); } }, 4000); }
       else { S.conf = false; S.pend = 'Correções descartadas: voltou ao agrupamento automático'; su('kit_refazer'); }
     });
+    bindPlanta();
     q('#expKit', function () { S.view = 'proj'; S.ptab = 'exp'; renderAll(); });
     q('#pastaBtn', function () { su('kit_pasta_escolher'); });
     var ls = $('#largSel'); if (ls) ls.onchange = function () { S.larg = parseInt(ls.value, 10) || 3840; };
@@ -402,6 +460,7 @@
   }
 
   document.addEventListener('keydown', function (e) {
+    if (S.tomada) return;   // com a ferramenta de tomada ativa, as teclas são dela
     var t = e.target;
     if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) { if (e.key === 'Escape') t.blur(); return; }
     if (e.key === '?') { e.preventDefault(); setDicas(!S.dicas); return; }
@@ -462,6 +521,15 @@
     else if (t === 'pres') { S.view = 'amb'; S.tab = 'exp'; }
     renderAll();
   };
+  window.plantaCfg = function (c) { S.pl = c || {}; renderAll(); };
+  window.plantaStatus = function (t, ok) { S.plMsg = { ok: !!ok, t: t }; log(ok ? 'ok' : 'warn', t); renderAll(); };
+  window.plantaTomadaAtiva = function (on) { S.tomada = !!on; if (on) { S.plMsg = { ok: true, t: 'Tomada: clique no piso · ↑↓ troca o tipo · + − tamanho · ←→ gira · F8 ortogonal · Esc sai' }; } renderAll(); };
+  document.addEventListener('keydown', function (e) {
+    if (!S.tomada) return;
+    var mapa = { ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Escape: 27, Tab: 9, '+': 107, '=': 107, '-': 109, PageUp: 33, PageDown: 34, F8: 119 };
+    if (mapa[e.key] === undefined) return;
+    e.preventDefault(); su('planta_tecla', String(mapa[e.key]));
+  });
   window.kitPasta = function (p) { S.pasta = p || ''; renderAll(); };
   window.kitPlano = function (pl) { S.plano = pl; };
   window.exportProgress = function (feito, nome, erro) {
@@ -485,4 +553,5 @@
   su('ux_get');
   su('kit_estado');
   su('kit_pasta');
+  su('planta_get_cfg');
 })();
