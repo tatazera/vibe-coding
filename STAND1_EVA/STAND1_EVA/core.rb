@@ -78,11 +78,7 @@ module STAND1
       @dialog.add_action_callback('mapa_gerar')          { |_, msg| MapaArtes.gerar_from_dialog(msg, @dialog) }
       @dialog.add_action_callback('mapa_cancelar')       { |_, _|   MapaArtes.cancelar(@dialog) }
       @dialog.add_action_callback('kit_estado')          { |_, _|   Kit.enviar(@dialog) }
-      @dialog.add_action_callback('kit_mover')           { |_, msg| Kit.mover(msg, @dialog) }
-      @dialog.add_action_callback('kit_juntar')          { |_, msg| Kit.juntar(msg, @dialog) }
-      @dialog.add_action_callback('kit_renomear')        { |_, msg| Kit.renomear(msg, @dialog) }
-      @dialog.add_action_callback('kit_ignorar')         { |_, msg| Kit.ignorar(msg, @dialog) }
-      @dialog.add_action_callback('kit_refazer')         { |_, _|   Kit.refazer(@dialog) }
+      @dialog.add_action_callback('kit_acao')            { |_, msg| Kit.acao(msg, @dialog) }
       @dialog.add_action_callback('kit_pasta_escolher')  { |_, _|   Kit.escolher_pasta(@dialog) }
       @dialog.add_action_callback('kit_pasta')           { |_, _|   Kit.enviar_pasta(@dialog) }
       @dialog.add_action_callback('kit_exportar')        { |_, msg| exportar_kit(msg) }
