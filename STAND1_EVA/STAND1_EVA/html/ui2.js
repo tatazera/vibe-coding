@@ -297,6 +297,11 @@
       '</section>' +
       '<div><button class="btn pri" id="goExp"' + (run || !arq.length ? ' disabled' : '') + '>' + I('export') + (run ? 'Exportando…' : 'Exportar todos') + '</button></div></div>';
   }
+  /* ----- planta e elétrica (mesma configuração por projeto da interface clássica) ----- */
+  var POS_LEG = [['auto', 'Automática'], ['direita', 'À direita da planta'], ['esquerda', 'À esquerda da planta'], ['cima', 'Acima da planta'], ['baixo', 'Abaixo da planta'],
+    ['sup_esq', 'Canto sup. esquerdo'], ['sup_dir', 'Canto sup. direito'], ['inf_esq', 'Canto inf. esquerdo'], ['inf_dir', 'Canto inf. direito']];
+  var ESC_DES = [[0.5, '50%'], [0.75, '75%'], [1, 'Auto'], [1.25, '125%'], [1.5, '150%'], [2, '200%'], [3, '300%']];
+  function plSet(k, v) { if (!S.pl) return; S.pl[k] = v; su('planta_save_cfg', JSON.stringify(S.pl)); }
   function sw(id, on) { return '<label class="sw"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '><i></i></label>'; }
   function cor(id, v) { return '<input type="color" id="' + id + '" value="' + esc(v) + '" style="width:36px;height:28px;padding:0;border:1px solid var(--line2);border-radius:8px;background:none;cursor:pointer">'; }
   function selOpts(id, lista, atual) {
