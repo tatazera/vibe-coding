@@ -231,7 +231,7 @@
   /* ----- projeto ----- */
   function projMain() {
     var l = ambs(), np = nPend();
-    var tabs = [['kit', 'Conjuntos', l.length], ['exp', 'Exportar kit', null], ['planta', 'Planta e elétrica', null], ['mapa', 'Mapa de Artes', null], ['pre', 'Predefinição', null], ['logos', 'Logos', null], ['ui', 'Interface', null]];
+    var tabs = [['kit', 'Conjuntos', l.length], ['exp', 'Exportar kit', null], ['planta', 'Planta e elétrica', null], ['mapa', 'Mapa de Artes', null], ['pre', 'Predefinição', null], ['logos', 'Logos', null]];
     return '<div class="mh"><div class="crumb"><span>Projeto</span></div>' +
       '<div class="mh-r"><div style="min-width:0"><h1>' + esc(S.projeto || 'Projeto') + '</h1><div class="meta">' +
         '<span><b class="num">' + l.length + '</b> conjuntos</span><span><b class="num">' + totalCenas() + '</b> cenas no kit</span>' +
@@ -239,7 +239,7 @@
       '</div></div><div class="acts"><button class="btn pri" id="expKit"' + (l.length ? '' : ' disabled') + '>' + I('export') + 'Exportar kit completo</button></div></div></div>' +
       '<nav class="tabs">' + tabs.map(function (t) {
         return '<button class="tab' + (S.ptab === t[0] ? ' on' : '') + '" data-ptab="' + t[0] + '">' + t[1] + (t[2] != null ? '<span class="badge num">' + t[2] + '</span>' : '') + '</button>';
-      }).join('') + '</nav><div class="pane">' + ({ kit: projKit, pre: projPre, logos: projLogos, exp: projExp, planta: projPlanta, mapa: projMapa, ui: projUi }[S.ptab])() + '</div>';
+      }).join('') + '</nav><div class="pane">' + ({ kit: projKit, pre: projPre, logos: projLogos, exp: projExp, planta: projPlanta, mapa: projMapa }[S.ptab] || projKit)() + '</div>';
   }
   function projKit() {
     var l = ambs();
@@ -290,9 +290,9 @@
       opt('Cotas parciais de altura na ISO', 'Além da altura geral, cota cada nível: parede até a testeira (ex.: 2,50 m + 0,70 m). Só aparece na ISO com cotas.', sw('niveisSw', S.niveis)) +
       opt('Planta também com cotas', 'Gera a planta limpa e uma segunda "PLANTA - cotas" com largura, profundidade e a área do piso.', sw('cotasPSw', S.cotasP)) +
       '</div></section>' +
-      '<section class="card"><div class="card-h"><h3>Planta</h3><button class="btn ghost sm" id="xAjustar">Cores e tamanhos</button></div><div class="card-b">' +
-      (S.pl ? opt('Projeções acima do corte', 'Nas plantas do kit.', sw('xProj', S.pl.proj)) + opt('Grid de 1 m', 'Nas plantas do kit.', sw('xGrid', S.pl.grid)) +
-        opt('Elétrica + legenda', 'Símbolos, fita LED e legenda nas plantas do kit.', sw('xEle', S.pl.ele)) : '<p class="hint" style="margin:0">Lendo…</p>') +
+      '<section class="card"><div class="card-h"><h3>Legendas da planta</h3><button class="btn ghost sm" id="xAjustar">Cores e escala</button></div><div class="card-b">' +
+      (S.pl ? opt('Projeções', '', sw('xProj', S.pl.proj)) + opt('Grid', '', sw('xGrid', S.pl.grid)) +
+        opt('Elétrica', '', sw('xEle', S.pl.ele)) : '<p class="hint" style="margin:0">Lendo…</p>') +
       '</div></section>' +
       '<section class="card"><div class="card-h"><h3>O que será gravado</h3><span class="hint">' + (arq.length + cotasN) + ' imagens · ' + ordem.length + ' pastas</span></div><div class="card-b">' +
       (ordem.length ? ordem.map(function (p) { return '<div style="padding:4px 0"><b style="font-weight:600">' + '<span style="margin-right:8px;display:inline-block;vertical-align:-3px">' + I('folder') + '</span>' + esc(p) + '</b><div class="hint" style="padding-left:22px">' + esc(pastas[p].join(' · ')) + '</div></div>'; }).join('') : '<p class="hint" style="margin:0">Nenhum conjunto com cenas.</p>') +
@@ -315,23 +315,15 @@
     function linha(l, d, id, on, cid, cv) { return opt(l, d, '<div style="display:flex;gap:10px;align-items:center">' + (cid ? cor(cid, cv) : '') + sw(id, on) + '</div>'); }
     return '<div class="stack">' +
       (S.plMsg ? '<div class="callout ' + (S.plMsg.ok ? 'ok' : '') + '">' + I(S.plMsg.ok ? 'check' : 'alert') + '<div>' + esc(S.plMsg.t) + '</div></div>' : '') +
-      '<section class="card"><div class="card-h"><h3>O que sai na planta</h3></div><div class="card-b">' +
-      linha('Projeções acima do corte', 'Tracejado das estruturas acima da linha de corte.', 'plProj', c.proj, 'plCorProj', c.corProj) +
-      linha('Grid de 1 m no piso', 'Linhas de 1 m sobre o piso.', 'plGrid', c.grid, 'plCorGrid', c.corGrid) +
-      linha('Elétrica + legenda', 'Símbolos de elétrica, fita LED e a tabela de legenda.', 'plEle', c.ele, 'plCorEle', c.corEle) +
+      '<section class="card"><div class="card-h"><h3>Legendas</h3></div><div class="card-b">' +
+      linha('Projeções', '', 'plProj', c.proj, 'plCorProj', c.corProj) +
+      linha('Grid', '', 'plGrid', c.grid, 'plCorGrid', c.corGrid) +
+      linha('Elétrica', '', 'plEle', c.ele, 'plCorEle', c.corEle) +
+      opt('Fita LED', '', cor('plCorFita', c.corFita)) +
+      opt('Cor texto', '', cor('plCorTexto', c.corTexto)) +
+      opt('Escala texto', '', selOpts('plEsc', ESC_DES, parseFloat(c.escDesenho) || 1)) +
+      opt('Posição legenda', '', selOpts('plPos', POS_LEG, c.posLegenda || 'auto')) +
       '</div></section>' +
-      '<section class="card"><div class="card-h"><h3>Elétrica e legenda</h3></div><div class="card-b">' +
-      opt('Cor da fita LED', 'Linha de traço e ponto.', cor('plCorFita', c.corFita)) +
-      opt('Cor do texto da legenda', 'Letras e linhas da tabela.', cor('plCorTexto', c.corTexto)) +
-      opt('Espessura e tamanho', 'Linhas, símbolos e legenda já crescem com a planta; isto multiplica por cima.', selOpts('plEsc', ESC_DES, parseFloat(c.escDesenho) || 1)) +
-      opt('Posição da legenda', 'Lado da planta ou canto da imagem.', selOpts('plPos', POS_LEG, c.posLegenda || 'auto')) +
-      opt('Leitura das peças', 'Memorial usa as tags ESTRUTURAS/ELÉTRICA. Livre projeta o que estiver acima do corte, sem ler tags (só afeta as projeções).', '<div class="seg"><button data-plmodo="memorial" class="' + (c.modo !== 'livre' ? 'on' : '') + '">Memorial</button><button data-plmodo="livre" class="' + (c.modo === 'livre' ? 'on' : '') + '">Livre</button></div>') +
-      '</div></section>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-        '<button class="btn" id="plTomada">' + (S.tomada ? 'Sair da tomada' : '＋ Tomada') + '</button>' +
-        '<button class="btn" id="plAplicar">Aplicar na cena</button>' +
-        '<button class="btn ghost" id="plLimpar">Limpar</button>' +
-        '<button class="btn ghost" id="plIgnorar" title="Tira (ou devolve) da planta as peças selecionadas no SketchUp">Ignorar seleção</button></div>' +
       '</div>';
   }
   function bindPlanta() {
@@ -343,22 +335,11 @@
     });
     var es = $('#plEsc'); if (es) es.onchange = function () { plSet('escDesenho', parseFloat(es.value) || 1); };
     var ps = $('#plPos'); if (ps) ps.onchange = function () { plSet('posLegenda', ps.value); };
-    $$('[data-plmodo]').forEach(function (b) { b.onclick = function () { plSet('modo', b.getAttribute('data-plmodo')); renderAll(); }; });
-    q('#plTomada', function () { su('planta_tomada'); });
-    q('#plAplicar', function () { if (S.pl) { S.plMsg = { ok: true, t: 'Aplicando planta na cena atual…' }; renderAll(); su('planta_preview', JSON.stringify(S.pl)); } });
-    q('#plLimpar', function () { su('planta_limpar'); });
-    q('#plIgnorar', function () { su('planta_ignorar'); });
     q('#xAjustar', function () { S.view = 'proj'; S.ptab = 'planta'; renderAll(); });
   }
   function projPre() { return ext('pre'); }
   function projLogos() { return ext('logos'); }
   function projMapa() { return ext('mapa'); }
-  function projUi() {
-    return '<div class="stack"><section class="card"><div class="card-b">' +
-      opt('Tema', 'Escuro é o padrão; o claro serve para sala bem iluminada.', '<div class="seg"><button data-tema="dark" class="' + (S.tema === 'dark' ? 'on' : '') + '">Escuro</button><button data-tema="light" class="' + (S.tema === 'light' ? 'on' : '') + '">Claro</button></div>') +
-      opt('Interface clássica', 'A tela anterior continua disponível por um tempo, com todas as funções.', '<button class="btn" data-legado="">Abrir a clássica</button>') +
-      '</div></section></div>';
-  }
 
   /* ----- rodapé: registro do que acontece ----- */
   var IC = { ok: 'check', warn: 'alert', info: 'info', err: 'alert' };

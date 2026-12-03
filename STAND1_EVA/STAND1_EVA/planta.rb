@@ -28,7 +28,7 @@ module STAND1
         'proj' => false, 'grid' => false, 'ele' => false, 'dxf' => false,
         'corProj' => '#d62828', 'corGrid' => '#ffffff', 'corEle' => '#0a5bd6', 'corFita' => '#ffb000',
         'corTexto' => '#ffffff', 'escSimb' => 1.0,
-        'escDesenho' => 1.0, 'posLegenda' => 'auto', 'modo' => 'memorial'
+        'escDesenho' => 1.0, 'posLegenda' => 'auto', 'modo' => 'livre'
       }.freeze
 
       # Escala do desenho: linhas, tracejados, símbolos e legenda têm medida fixa em
@@ -217,14 +217,15 @@ module STAND1
       end
 
       # ── Modo livre: projeção sem ler tags ─────────────────────────────────────
-      # Modo 'memorial' (padrão) usa as tags ESTRUTURAS/ELÉTRICA. Modo 'livre' projeta as
+      # Sempre livre (o modo 'memorial' por tags saiu da interface). A leitura livre projeta as
       # estruturas acima do corte sem olhar a tag: vale para qualquer grupo ou componente
       # visível. Ficam de fora: elétrica (pelo nome), pontos do EVA, a própria camada da planta
       # e o que está em "Ignorar seleção". Peça que cruza o corte é aberta e só a parte acima
       # do corte entra. O grid também acha o piso sem tag (livre_pisos); a elétrica segue as tags.
 
-      def self.modo_livre?(cfg)
-        cfg['modo'].to_s == 'livre'
+      # Sempre livre: o memorial ficou redundante (a leitura já reconhece as peças sozinha).
+      def self.modo_livre?(_cfg = nil)
+        true
       end
 
       # Limites do modo livre. Sem tag, a leitura vê o arquivo todo; num modelo com vários
