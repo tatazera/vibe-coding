@@ -220,7 +220,9 @@
   function tabArtes(a) { return ext('artes', a); }
   function tabRender(a) { return ext('render', a); }
   function tabExp(a) {
-    return '<div class="stack"><section class="card"><div class="card-h"><h3>Exportar</h3></div>' + linhaExp(a, S.act.run) + '</section></div>';
+    return '<div class="stack"><section class="card"><div class="card-b">' +
+      opt('Pasta de saída', '', '<div style="display:flex;gap:8px;align-items:center;min-width:0"><span class="hint" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:320px" title="' + esc(S.pasta) + '">' + esc(S.pasta || 'Nenhuma escolhida') + '</span><button class="btn sm" id="pastaBtn">' + I('folder') + 'Escolher</button></div>') +
+      '</div></section><section class="card"><div class="card-h"><h3>Exportar</h3></div>' + linhaExp(a, S.act.run) + '</section></div>';
   }
 
   /* ----- projeto ----- */
