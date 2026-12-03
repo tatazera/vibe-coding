@@ -79,6 +79,7 @@
   X.pre = function () {
     return '<div class="stack">' +
       '<section class="card"><div class="card-b">' +
+      opt('Pasta do kit', '', '<div style="display:flex;gap:8px;align-items:center;min-width:0"><span class="hint" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px" title="' + esc(S.pasta) + '">' + esc(S.pasta || 'Nenhuma escolhida') + '</span><button class="btn sm" id="pastaBtn">' + I('folder') + 'Escolher</button></div>') +
       opt('Estilo do print', 'Como está na cena: sai exatamente como no SketchUp. Otimizado para IA: muda o estilo só durante a exportação e devolve ao fim.',
         seg('pre-ia', [['0', 'Como está na cena'], ['1', 'Otimizado para IA']], S.ia ? '1' : '0')) +
       (S.ia ? opt('Linhas das arestas', 'Finas mantêm as arestas (separam planos de mesma cor). Sem linhas esconde todas.', sel('pre-linhas', [['finas', 'Finas (recomendado)'], ['sem', 'Sem linhas']], S.linhas)) : '') +
@@ -87,10 +88,8 @@
       opt('Corte automático', 'Corta ISO e planta no desenho, com a mesma margem nos quatro lados. Vistas e renders saem como a cena está.',
         '<div style="display:flex;gap:10px;align-items:center"><span class="hint">margem</span><input type="number" class="inp sm" data-xi="pre-pct" min="0" max="20" step="0.5" value="' + esc(S.cortePct) + '" style="width:64px"' + (S.corte ? '' : ' disabled') + '><span class="hint">%</span>' + sw('preCorte', S.corte) + '</div>') +
       '</div></section>' +
-      '<section class="card"><div class="card-h"><h3>Cotas</h3></div><div class="card-b">' +
-      opt('ISO com cotas', 'Ligado: a ISO sai com largura, profundidade e altura. Desligado: sai limpa. É sempre uma imagem só.', sw('preCotas', S.cotas)) +
+      '<section class="card"><div class="card-h"><h3>Detalhamento</h3></div><div class="card-b">' +
       opt('Cotas parciais de altura na ISO', 'Cota cada nível: parede até a testeira. Só aparece na ISO com cotas.', sw('preNiveis', S.niveis)) +
-      opt('Planta também com cotas', 'Gera a planta limpa e uma segunda "PLANTA - cotas" com largura, profundidade e área do piso.', sw('preCotasP', S.cotasP)) +
       '</div></section>' +
       '</div>';
   };

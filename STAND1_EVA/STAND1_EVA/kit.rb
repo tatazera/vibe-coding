@@ -103,7 +103,10 @@ module STAND1
         ambs = est['ambientes'].select { |a| a.is_a?(Hash) && !a['id'].to_s.empty? }.map do |a|
           cs = (a['cenas'].is_a?(Array) ? a['cenas'] : []).map(&:to_s).reject { |s| s.empty? || vistos[s] }
           cs.each { |s| vistos[s] = true }                       # uma cena fica num ambiente só
-          { 'id' => a['id'].to_s, 'nome' => a['nome'].to_s.strip, 'cenas' => cs }
+          # pasta: o conjunto sai numa subpasta (padrão) ou solto na pasta do kit, com o nome na frente.
+          # det: detalhamento = ISO e planta cotadas (padrão ligado).
+          { 'id' => a['id'].to_s, 'nome' => a['nome'].to_s.strip, 'cenas' => cs,
+            'pasta' => a['pasta'] != false, 'det' => a['det'] != false }
         end
         { 'v' => 2, 'seq' => est['seq'].to_i, 'ambientes' => ambs }
       end
@@ -130,7 +133,8 @@ module STAND1
           sids = a['cenas'].select { |s| por_sid.key?(s) }         # cena apagada do modelo some
           sids.each { |s| dono[s] = a['id'] }
           cs = cenas.select { |c| sids.include?(c[:sid]) }
-          { chave: a['id'], nome: a['nome'], cenas: cs, avisos: avisos_do_ambiente(cs) }
+          { chave: a['id'], nome: a['nome'], cenas: cs, avisos: avisos_do_ambiente(cs),
+            pasta: a['pasta'] != false, det: a['det'] != false }
         end
         todas = cenas.map { |c| c.merge(amb: dono[c[:sid]]) }
         { ambientes: ambientes, cenas: todas, soltas: todas.count { |c| c[:amb].nil? }, total: cenas.size }
@@ -158,24 +162,27 @@ module STAND1
 
       # ISO e PLANTA saem sem número quando há uma só no ambiente; várias (e VISTA/RENDER) numeradas.
       def self.plano_exportacao(res)
-        destinos = {}; arquivos = []; avisos = []
+        destinos = {}; arquivos = []; avisos = []; sem_cotas = []
         res[:ambientes].each do |a|
           if a[:cenas].empty?
             avisos << "#{a[:nome]}: conjunto sem cenas (nada exportado)."
             next
           end
           pasta = pasta_segura(a[:nome])
+          sub = a[:pasta] != false
+          a[:cenas].each { |c| sem_cotas << c[:nome] } if a[:det] == false
           ORDEM_TIPO.each do |t|
             cs = a[:cenas].select { |c| c[:tipo_sym] == t }
             rot = NOME_TIPO[t]
             cs.each_with_index do |c, i|
               base = (cs.size > 1 || t == :vista || t == :render) ? format('%s %02d', rot, i + 1) : rot
-              destinos[c[:nome]] = "#{pasta}/#{base}"
-              arquivos << { ambiente: a[:nome], pasta: pasta, arquivo: "#{base}.png", cena: c[:nome], sid: c[:sid], tipo: t.to_s }
+              base = "#{pasta} - #{base}" unless sub
+              destinos[c[:nome]] = sub ? "#{pasta}/#{base}" : base
+              arquivos << { ambiente: a[:nome], pasta: (sub ? pasta : ''), arquivo: "#{base}.png", cena: c[:nome], sid: c[:sid], tipo: t.to_s }
             end
           end
         end
-        { destinos: destinos, scenes: destinos.keys, avisos: avisos, arquivos: arquivos }
+        { destinos: destinos, scenes: destinos.keys, avisos: avisos, arquivos: arquivos, sem_cotas: sem_cotas }
       end
 
       def self.escolher_pasta(dlg)
@@ -216,6 +223,7 @@ module STAND1
           planta: Planta.cfg_projeto(model).merge('dxf' => false), corte: cfg['corte'] != false,
           corte_pct: (pct > 0 || cfg.key?('corte_pct') ? pct : nil),
           cotas_iso: cfg['cotas'] != false, cotas_planta: cfg['cotas_planta'] != false, cotas_niveis: cfg['cotas_niveis'] == true,
+          sem_cotas: plano[:sem_cotas],
           ia: cfg['ia'] == true, linhas: (cfg['linhas'] == 'sem' ? 'sem' : 'finas'),
           avisos_kit: plano[:avisos], arquivos: plano[:arquivos] }.reject { |_, v| v.nil? }
       end
@@ -260,6 +268,15 @@ module STAND1
         novos = sids - a['cenas']
         a['cenas'].concat(novos)
         novos.size
+      end
+
+      # Liga/desliga a subpasta e o detalhamento (ISO e planta cotadas) de um conjunto.
+      def self.opcoes!(est, id, o)
+        a = achar(est, id)
+        return false unless a
+        a['pasta'] = o['pasta'] != false if o.key?('pasta')
+        a['det'] = o['det'] != false if o.key?('det')
+        true
       end
 
       def self.remover!(est, id, sids)
@@ -321,6 +338,7 @@ module STAND1
           n = adicionar!(est, cfg['id'], cfg['sids']); foco = cfg['id']
           aviso = n.zero? ? nil : "#{n} #{n == 1 ? 'cena adicionada' : 'cenas adicionadas'}"
         when 'remover'  then remover!(est, cfg['id'], cfg['sids']); foco = cfg['id']
+        when 'opcoes'   then opcoes!(est, cfg['id'], cfg)
         when 'sugerir'
           n = sugerir!(est, cenas(model))
           aviso = n.zero? ? 'Nenhuma cena solta com nome de conjunto.' : "#{n} cenas distribuídas pelos nomes"

@@ -136,6 +136,7 @@ module STAND1
           cotas_iso:  !!config[:cotas_iso],
           cotas_planta: !!config[:cotas_planta],
           cotas_niveis: !!config[:cotas_niveis],
+          sem_cotas:  (config[:sem_cotas].is_a?(Array) ? config[:sem_cotas].map(&:to_s) : []),
           corte_pct:  [[(config[:corte_pct] || CORTE_PCT).to_f, 0.0].max, 20.0].min,
           ia:         ia,
           ia_chaves:  ia_info ? ia_info[:chaves] : [],
@@ -202,7 +203,8 @@ module STAND1
             end
           end
           # ISO com o liga/desliga das cotas: sai UMA imagem — com as cotas do estande (mesmo enquadramento) ou limpa.
-          iso_cotada = s[:cotas_iso] && Planta.tipo_camera(s[:view].camera)[:tipo] == :iso
+          detalhar = !(s[:sem_cotas] || []).include?(page.name)   # conjunto com o detalhamento desligado
+          iso_cotada = detalhar && s[:cotas_iso] && Planta.tipo_camera(s[:view].camera)[:tipo] == :iso
           gravar = if iso_cotada
                      lambda { CotasIso.com_cotas(s[:model], s[:view], s[:avisos], page.name, s[:cotas_niveis]) { gravar_em.call(path, true) } }
                    else
@@ -211,7 +213,7 @@ module STAND1
           planta_na_cena(s, page, gravar)
           s[:exported] << page.name
           # Planta: além da limpa, a versão cotada (largura, profundidade e área do piso)
-          if s[:cotas_planta] && Planta.tipo_camera(s[:view].camera)[:tipo] == :planta
+          if detalhar && s[:cotas_planta] && Planta.tipo_camera(s[:view].camera)[:tipo] == :planta
             # com overlay, as cotas entram na operação dele (desfeita ao final); sem, abrem a sua
             tem_op = Planta.cfg_ativa?(s[:planta])
             planta_na_cena(s, page, lambda {

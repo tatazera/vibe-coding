@@ -219,13 +219,7 @@
   function tabArtes(a) { return ext('artes', a); }
   function tabRender(a) { return ext('render', a); }
   function tabExp(a) {
-    var arq = arquivosKit([a]);
-    var run = S.act.run, extra = (S.cotasP ? arq.filter(function (x) { return x.tipo === 'planta'; }).length : 0);
-    return '<div class="stack"><section class="card"><div class="card-h"><h3>Neste conjunto</h3><span class="hint">' + (arq.length + extra) + ' imagens</span></div><div class="card-b">' +
-      (arq.length ? '<div class="hint" style="margin-bottom:8px">Pasta: <b style="font-weight:600;color:var(--fg)">' + esc(pastaDe(a.nome)) + '</b> em ' + esc(S.pasta || 'nenhuma pasta escolhida') + '</div>' +
-        '<div class="hint">' + esc(arq.map(function (x) { return x.arq; }).join(' · ')) + (extra ? ' · + ' + extra + ' planta com cotas' : '') + '</div>' : '<p class="hint" style="margin:0">Sem cenas para exportar.</p>') +
-      '</div></section><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="expAmb"' + (run || !arq.length ? ' disabled' : '') + '>' + I('export') + 'Exportar este conjunto</button>' +
-      '<button class="btn ghost" id="expCfg">Pasta, largura e cotas</button></div></div>';
+    return '<div class="stack"><section class="card"><div class="card-h"><h3>Exportar</h3></div>' + linhaExp(a, S.act.run) + '</section></div>';
   }
 
   /* ----- projeto ----- */
@@ -264,17 +258,26 @@
         var cs = a.cenas.filter(function (c) { return c.tipo_sym === t; });
         cs.forEach(function (c, i) {
           var rot = TIPO[t];
-          out.push({ pasta: pastaDe(a.nome), arq: ((cs.length > 1 || t === 'vista' || t === 'render') ? rot + ' ' + pad(i + 1) : rot) + '.png', tipo: t, cena: c.nome, sid: c.sid });
+          var base = (cs.length > 1 || t === 'vista' || t === 'render') ? rot + ' ' + pad(i + 1) : rot, sub = a.pasta !== false;
+          out.push({ pasta: sub ? pastaDe(a.nome) : '', arq: (sub ? '' : pastaDe(a.nome) + ' - ') + base + '.png', tipo: t, cena: c.nome, sid: c.sid, det: a.det !== false });
         });
       });
     });
     return out;
   }
   function opt(l, d, ctl) { return '<div class="opt"><div class="l"><b>' + l + '</b></div>' + ctl + '</div>'; }
+  // Imagens extras do detalhamento: a planta cotada sai como segunda imagem (a ISO cotada substitui a limpa).
+  function extrasDet(arq) { return arq.filter(function (x) { return x.det && x.tipo === 'planta'; }).length; }
+  function linhaExp(a, run) {
+    var arq = arquivosKit([a]), n = arq.length + extrasDet(arq), sub = a.pasta !== false, det = a.det !== false;
+    return '<div class="exp-row"><div class="exp-n"><b>' + esc(a.nome) + '</b><span class="hint">' +
+        (arq.length ? n + (n === 1 ? ' imagem' : ' imagens') + ' · ' + esc(arq.map(function (x) { return x.arq.replace(/\.png$/, ''); }).join(' · ')) : 'sem cenas') + '</span></div>' +
+      '<div class="exp-c"><label class="exp-t"><span>Pasta</span><span class="sw"><input type="checkbox" data-expop="pasta" data-id="' + esc(a.chave) + '"' + (sub ? ' checked' : '') + '><i></i></span></label>' +
+      '<label class="exp-t"><span>Detalhamento</span><span class="sw"><input type="checkbox" data-expop="det" data-id="' + esc(a.chave) + '"' + (det ? ' checked' : '') + '><i></i></span></label>' +
+      '<button class="btn sm" data-expone="' + esc(a.chave) + '"' + (run || !arq.length ? ' disabled' : '') + '>' + I('export') + 'Exportar</button></div></div>';
+  }
   function projExp() {
-    var arq = arquivosKit(), pastas = {}, ordem = [];
-    arq.forEach(function (x) { if (!pastas[x.pasta]) { pastas[x.pasta] = []; ordem.push(x.pasta); } pastas[x.pasta].push(x.arq); });
-    var cotasN = (S.cotasP ? arq.filter(function (x) { return x.tipo === 'planta'; }).length : 0);
+    var l = ambs(), arq = arquivosKit(), total = arq.length + extrasDet(arq);
     var run = S.act.run, e = S.expo, res = '';
     if (e && !run) {
       var falhas = (e.failed || []).map(function (f) { return f.name; }).join(', ');
@@ -283,27 +286,11 @@
           (falhas ? '<br>Falharam: ' + esc(falhas) : '') + '<br><a href="#" id="verLog">Ver detalhes no registro</a></div></div>';
     }
     return '<div class="stack">' + res +
-      '<section class="card"><div class="card-b">' +
-      opt('Pasta do kit', '', '<div style="display:flex;gap:8px;align-items:center;min-width:0"><span class="hint" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px" title="' + esc(S.pasta) + '">' + esc(S.pasta || 'Nenhuma escolhida') + '</span><button class="btn sm" id="pastaBtn">' + I('folder') + 'Escolher</button></div>') +
-      opt('Largura das imagens', 'A altura segue a proporção de cada cena.', '<select id="largSel">' + [[3840, '3840 px (4K)'], [2560, '2560 px (2K)'], [1920, '1920 px (FHD)'], [1280, '1280 px (HD)']].map(function (r) { return '<option value="' + r[0] + '"' + (S.larg === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>') +
-      opt('ISO com cotas', 'Ligado: a ISO sai com largura, profundidade e altura. Desligado: sai limpa. É sempre uma imagem só.', sw('cotasSw', S.cotas)) +
-      opt('Cotas parciais de altura na ISO', 'Além da altura geral, cota cada nível: parede até a testeira (ex.: 2,50 m + 0,70 m). Só aparece na ISO com cotas.', sw('niveisSw', S.niveis)) +
-      opt('Planta também com cotas', 'Gera a planta limpa e uma segunda "PLANTA - cotas" com largura, profundidade e a área do piso.', sw('cotasPSw', S.cotasP)) +
-      '</div></section>' +
-      '<section class="card"><div class="card-h"><h3>Legendas da planta</h3><button class="btn ghost sm" id="xAjustar">Cores e escala</button></div><div class="card-b">' +
-      (S.pl ? opt('Projeções', '', sw('xProj', S.pl.proj)) + opt('Grid', '', sw('xGrid', S.pl.grid)) +
-        opt('Elétrica', '', sw('xEle', S.pl.ele)) : '<p class="hint" style="margin:0">Lendo…</p>') +
-      '</div></section>' +
-      '<section class="card"><div class="card-h"><h3>O que será gravado</h3><span class="hint">' + (arq.length + cotasN) + ' imagens · ' + ordem.length + ' pastas</span></div><div class="card-b">' +
-      (ordem.length ? ordem.map(function (p) { return '<div style="padding:4px 0"><b style="font-weight:600">' + '<span style="margin-right:8px;display:inline-block;vertical-align:-3px">' + I('folder') + '</span>' + esc(p) + '</b><div class="hint" style="padding-left:22px">' + esc(pastas[p].join(' · ')) + '</div></div>'; }).join('') : '<p class="hint" style="margin:0">Nenhum conjunto com cenas.</p>') +
-      '</div></section>' +
-      '<div><button class="btn pri" id="goExp"' + (run || !arq.length ? ' disabled' : '') + '>' + I('export') + (run ? 'Exportando…' : 'Exportar kit') + '</button></div></div>';
+      '<section class="card"><div class="card-h"><h3>Conjuntos</h3><span class="hint">' + total + ' imagens</span></div>' +
+      (l.length ? l.map(function (a) { return linhaExp(a, run); }).join('') : '<div class="card-b"><p class="hint" style="margin:0">Nenhum conjunto ainda.</p></div>') +
+      '</section>' +
+      '<div><button class="btn pri" id="goExp"' + (run || !arq.length ? ' disabled' : '') + '>' + I('export') + (run ? 'Exportando…' : 'Exportar todos') + '</button></div></div>';
   }
-  /* ----- planta e elétrica (mesma configuração por projeto da interface clássica) ----- */
-  var POS_LEG = [['auto', 'Automática'], ['direita', 'À direita da planta'], ['esquerda', 'À esquerda da planta'], ['cima', 'Acima da planta'], ['baixo', 'Abaixo da planta'],
-    ['sup_esq', 'Canto sup. esquerdo'], ['sup_dir', 'Canto sup. direito'], ['inf_esq', 'Canto inf. esquerdo'], ['inf_dir', 'Canto inf. direito']];
-  var ESC_DES = [[0.5, '50%'], [0.75, '75%'], [1, 'Auto'], [1.25, '125%'], [1.5, '150%'], [2, '200%'], [3, '300%']];
-  function plSet(k, v) { if (!S.pl) return; S.pl[k] = v; su('planta_save_cfg', JSON.stringify(S.pl)); }
   function sw(id, on) { return '<label class="sw"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '><i></i></label>'; }
   function cor(id, v) { return '<input type="color" id="' + id + '" value="' + esc(v) + '" style="width:36px;height:28px;padding:0;border:1px solid var(--line2);border-radius:8px;background:none;cursor:pointer">'; }
   function selOpts(id, lista, atual) {
@@ -390,14 +377,14 @@
   function q(id, fn) { var el = $(id); if (el) el.onclick = fn; }
   function abrirNovo() { S.novo = true; S.sb = window.innerWidth < 720; renderAll(); var i = $('#novoIn'); if (i) i.focus(); }
   function exportar(ids) {
-    if (!S.pasta) { toast('Escolha a pasta do kit primeiro'); S.view = 'proj'; S.ptab = 'exp'; renderAll(); return; }
+    if (!S.pasta) { toast('Escolha a pasta do kit primeiro'); S.view = 'proj'; S.ptab = 'pre'; renderAll(); return; }
     var lista = ids ? ambs().filter(function (a) { return ids.indexOf(a.chave) >= 0; }) : ambs();
     S.fila = arquivosKit(lista).map(function (x) { return { sid: x.sid, cena: x.cena, pasta: x.pasta, arq: x.arq, estado: 'espera' }; });
     S.expo = null; S.act = { run: true, txt: 'Preparando a exportação…', pct: 0 };
     S.log = true; S.logTab = 'exp';
     log('info', ids ? 'Exportando ' + lista.map(function (a) { return a.nome; }).join(', ') : 'Exportação do kit iniciada');
     renderAll();
-    var cfg = { pasta: S.pasta, largura: S.larg, cotas: S.cotas, cotas_planta: S.cotasP, cotas_niveis: S.niveis,
+    var cfg = { pasta: S.pasta, largura: S.larg, cotas_niveis: S.niveis,
                fundo: S.fundo, corte: S.corte, corte_pct: S.cortePct, ia: S.ia, linhas: S.linhas };
     if (ids) cfg.ambientes = ids;
     su('kit_exportar', JSON.stringify(cfg));
@@ -478,7 +465,7 @@
         S.log = false;                      // a pendência leva até o lugar; o painel sai da frente
         if (p.sid) { su('ir_para_cena', p.sid); toast('Indo para a cena'); }
         if (p.amb) { S.tab = 'cenas'; irPara(p.amb); }
-        else if (p.go === 'pasta') { S.view = 'proj'; S.ptab = 'exp'; renderAll(); }
+        else if (p.go === 'pasta') { S.view = 'proj'; S.ptab = 'pre'; renderAll(); }
         else if (p.go === 'novo') { abrirNovo(); }
         else renderAll();
       };
@@ -489,14 +476,15 @@
     q('#updNo', function () { S.upd = null; renderAll(); });
     bindPlanta();
     q('#expKit', function () { S.view = 'proj'; S.ptab = 'exp'; renderAll(); });
-    q('#expCfg', function () { S.view = 'proj'; S.ptab = 'exp'; renderAll(); });
-    q('#expAmb', function () { exportar([S.amb]); });
+    $$('[data-expone]').forEach(function (b) { b.onclick = function () { exportar([b.getAttribute('data-expone')]); }; });
+    $$('[data-expop]').forEach(function (c) { c.onchange = function () {
+      var id = c.getAttribute('data-id'), k = c.getAttribute('data-expop'), a = ambs().filter(function (x) { return x.chave === id; })[0];
+      if (a) a[k] = c.checked;
+      var o = { acao: 'opcoes', id: id }; o[k] = c.checked; acao(o); renderAll(); }; });
     q('#goExp', function () { exportar(null); });
     q('#pastaBtn', function () { su('kit_pasta_escolher'); });
     var ls = $('#largSel'); if (ls) ls.onchange = function () { S.larg = parseInt(ls.value, 10) || 3840; salvarCfg(); };
-    var cs = $('#cotasSw'); if (cs) cs.onchange = function () { S.cotas = cs.checked; salvarCfg(); renderAll(); };
     var nv = $('#niveisSw'); if (nv) nv.onchange = function () { S.niveis = nv.checked; salvarCfg(); };
-    var cp = $('#cotasPSw'); if (cp) cp.onchange = function () { S.cotasP = cp.checked; salvarCfg(); renderAll(); };
     q('#renBtn', function () { S.ren = true; renderAll(); var i = $('#renIn'); if (i) { i.focus(); i.select(); } });
     var ri = $('#renIn');
     if (ri) {
