@@ -208,11 +208,16 @@ module STAND1
         larg = 3840 if cfg['largura'].to_i <= 0
         pasta = cfg['pasta'].to_s
         pasta = STAND1::EVA.read_project_text(model, 'kit_pasta').to_s if pasta.empty?
+        # Predefinição (fundo, corte automático, estilo do print): vem da tela; sem ela, os padrões do kit.
+        fundo = %w[white black transparent].include?(cfg['fundo'].to_s) ? cfg['fundo'].to_s : 'white'
+        pct = cfg['corte_pct'].to_f
         { mode: 'presentation', scenes: plano[:scenes], destinos: plano[:destinos], folder: pasta,
-          resolution: { width: larg, height: (larg * 9 / 16) }, background: 'white',
-          planta: Planta.cfg_projeto(model).merge('dxf' => false), corte: true,
+          resolution: { width: larg, height: (larg * 9 / 16) }, background: fundo,
+          planta: Planta.cfg_projeto(model).merge('dxf' => false), corte: cfg['corte'] != false,
+          corte_pct: (pct > 0 || cfg.key?('corte_pct') ? pct : nil),
           cotas_iso: cfg['cotas'] != false, cotas_planta: cfg['cotas_planta'] != false, cotas_niveis: cfg['cotas_niveis'] == true,
-          ia: false, avisos_kit: plano[:avisos], arquivos: plano[:arquivos] }
+          ia: cfg['ia'] == true, linhas: (cfg['linhas'] == 'sem' ? 'sem' : 'finas'),
+          avisos_kit: plano[:avisos], arquivos: plano[:arquivos] }.reject { |_, v| v.nil? }
       end
 
       # ── Ações (puras sobre o estado: testáveis sem o SketchUp) ─────────────────

@@ -56,5 +56,7 @@ que ensina a usar entra com `tip`; o que informa o estado do projeto, não.
    item Projeto. Cenas e revisão do kit já funcionam; Artes, Render IA e Exportar abrem a interface
    clássica na aba certa (`ui_trocar`). Interface, tema e Dicas ficam em `settings.json`, chave `ux`.
    A clássica tem o botão "Interface nova" no cabeçalho.
-3. Migrar as áreas: Cenas (com a revisão do kit), Artes, Render IA, Logos, Exportar e as etapas 2 a 5 do kit.
+3. **Feita:** todas as áreas na interface nova (`html/ui2_ext.js`): Predefinição, Render IA (por ambiente), Logos
+   e Mapa de Artes (peças por ambiente na aba Artes; revisões, PDF e nomes rápidos na aba Mapa de Artes do projeto).
+   Mesmos callbacks do Ruby da clássica; a Predefinição é a mesma das preferências e vale para o kit.
 4. Predefinições, testes visuais e o interruptor interface nova/antiga.

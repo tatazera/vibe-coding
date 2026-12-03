@@ -263,3 +263,71 @@ h1 { margin:0; font-size:26px; line-height:1.15; font-weight:700; letter-spacing
 .btn.danger { background:var(--err); border-color:transparent; color:#fff; }
 .callout a, .act-log a { color:var(--link); }
 button.chip { border:0; cursor:pointer; font-family:inherit; }
+
+/* ── formulários, Render IA, Logos e Mapa de Artes ── */
+.inp.area { height:auto; padding:9px 10px; width:100%; resize:vertical; line-height:1.45; }
+.inp.sm { height:30px; }
+.inp.bare { background:none; border-color:transparent; font-weight:600; font-size:14px; width:100%; height:30px; padding:0 6px; margin-left:-6px; }
+.inp.bare:hover { border-color:var(--line2); }
+.inp.bare:focus { background:var(--s3); }
+.inp:not(.bare):not(.area) { height:34px; }
+.inp:not(:focus):not(.bare) { border-color:var(--line2); }
+select { height:30px; background:var(--s3); border:1px solid var(--line2); border-radius:8px; padding:0 8px; max-width:100%; }
+.ib.sm { width:28px; height:28px; }
+.num { font-variant-numeric:tabular-nums; }
+th.num, td.num { text-align:right; }
+.sub { display:flex; gap:8px; align-items:center; margin-bottom:8px; }
+.sub .inp { flex:1; min-width:0; }
+.sub .seta { color:var(--fg3); }
+pre.prompt { margin:0; white-space:pre-wrap; word-break:break-word; font:12.5px/1.55 var(--font); color:var(--fg2); background:var(--s1); border:1px solid var(--line); border-radius:9px; padding:11px 12px; cursor:copy; max-height:220px; overflow:auto; }
+pre.prompt:hover { border-color:var(--line2); }
+.drop { margin-top:10px; border:1.5px dashed var(--line2); border-radius:10px; padding:16px; text-align:center; color:var(--fg3); font-size:13px; display:flex; gap:8px; align-items:center; justify-content:center; }
+.drop.drag { border-color:var(--accent); background:var(--accent-soft); color:var(--fg); }
+.logo-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.logo-box { height:180px; border:1px solid var(--line); border-radius:12px; display:grid; place-items:center; overflow:hidden; background:
+  repeating-conic-gradient(var(--s3) 0% 25%, var(--s1) 0% 50%) 50% / 18px 18px; }
+.logo-box img { max-width:100%; max-height:100%; object-fit:contain; }
+.chip.nrm { text-transform:none; letter-spacing:0; }
+/* mapa de artes */
+.cap-empty { display:flex; gap:14px; align-items:center; color:var(--fg2); }
+.cap-empty svg { width:30px; height:30px; color:var(--fg3); flex:none; }
+.cap-empty b { display:block; color:var(--fg); font-weight:600; }
+.cap-empty span { font-size:13px; color:var(--fg3); }
+.cap-form { display:flex; gap:16px; align-items:flex-start; }
+.cap-prev { display:flex; flex-wrap:wrap; gap:6px; width:170px; flex:none; background:var(--s1); border:1px solid var(--line); border-radius:10px; padding:8px; justify-content:center; }
+.mp-shape { fill:var(--accent-soft); stroke:var(--accent); }
+.cap-fields { flex:1; min-width:0; display:flex; flex-direction:column; gap:9px; }
+.cap-title { font-weight:700; font-size:17px; display:flex; align-items:center; flex-wrap:wrap; }
+.cap-warn { color:var(--warn); background:var(--warn-bg); border-radius:8px; padding:6px 10px; font-size:13px; }
+.cap-opts, .cap-row2, .mp-row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.mp-chips { display:flex; flex-wrap:wrap; gap:6px; }
+.mp-chip { font-size:12px; padding:3px 10px; border-radius:999px; border:1px solid var(--line2); background:var(--s3); color:var(--fg2); cursor:pointer; user-select:none; }
+.mp-chip:hover { color:var(--fg); border-color:var(--fg3); }
+.mp-chip.act { border-style:dashed; color:var(--fg3); }
+.mp-chip.rec { border-color:var(--accent); color:var(--fg); }
+.stepper { display:inline-flex; align-items:center; gap:0; border:1px solid var(--line2); border-radius:8px; overflow:hidden; background:var(--s3); height:30px; }
+.stepper button { width:28px; height:100%; border:0; background:none; color:var(--fg2); cursor:pointer; font-size:16px; }
+.stepper button:hover { background:var(--s4); color:var(--fg); }
+.stepper input { width:44px; text-align:center; border:0; background:var(--s1); height:100%; outline:none; -moz-appearance:textfield; }
+.stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }
+.stepper span { padding:0 8px; color:var(--fg3); font-size:12px; }
+.tog { height:30px; padding:0 11px; border-radius:8px; border:1px solid var(--line2); background:var(--s3); color:var(--fg2); cursor:pointer; font-weight:500; font-size:12.5px; }
+.tog.on { background:var(--accent-soft); border-color:var(--accent); color:var(--fg); font-weight:600; }
+.chk { display:inline-flex; gap:6px; align-items:center; color:var(--fg2); font-size:12.5px; cursor:pointer; }
+.mp-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:12px; }
+.mp-card { background:var(--s2); border:1px solid var(--line); border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:9px; }
+.mp-card.nova { border-color:var(--ok); } .mp-card.alt { border-color:var(--warn); } .mp-card.perd { border-color:var(--err); }
+.mp-card.flash { box-shadow:0 0 0 2px var(--accent); }
+.mp-top { display:flex; gap:10px; align-items:flex-start; }
+.mp-thumb { width:84px; height:62px; flex:none; display:grid; place-items:center; background:var(--s1); border:1px solid var(--line); border-radius:8px; }
+.mp-main { flex:1; min-width:0; }
+.mp-med { color:var(--fg2); font-size:13px; font-variant-numeric:tabular-nums; margin-top:2px; }
+.mp-dif { font-size:12.5px; margin-top:4px; } .mp-dif.nova { color:var(--ok); } .mp-dif.alt { color:var(--warn); }
+.mp-aviso { font-size:12.5px; color:var(--fg3); } .mp-aviso.perd { color:var(--err); } .mp-aviso.parc { color:var(--warn); }
+/* janela por cima (revisões, nomes rápidos) */
+.modal-back { position:fixed; inset:0; background:rgba(0,0,0,.55); display:grid; place-items:center; z-index:30; padding:16px; }
+.modal { width:min(560px,100%); max-height:92vh; overflow:auto; background:var(--s2); border:1px solid var(--line2); border-radius:14px; padding:16px; box-shadow:var(--shadow); }
+.modal-h { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; font-size:16px; }
+.modal-f { display:flex; gap:8px; align-items:center; margin-top:12px; }
+@media (max-width:720px) { .cap-form { flex-direction:column; } .cap-prev { width:100%; } .logo-grid { grid-template-columns:1fr; } .mp-grid { grid-template-columns:1fr; } }
+.seg button { white-space:nowrap; }

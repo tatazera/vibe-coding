@@ -16,6 +16,7 @@
     ks: null, projeto: '', versao: '', upd: null,
     act: { run: false, txt: '', pct: 0 }, hist: [], pend: null,
     pasta: '', larg: 3840, cotas: true, cotasP: true, niveis: false, expo: null, fila: [],
+    fundo: 'white', corte: true, cortePct: 3, ia: false, linhas: 'finas',
     pl: null, plMsg: null, tomada: false
   };
 
@@ -84,7 +85,9 @@
   /* ---------- renderização ---------- */
   function renderAll() {
     var app = $('#app');
-    var ae = document.activeElement, focoId = ae && ae.id && /^(flt|cflt|novoIn)$/.test(ae.id) ? ae.id : null;
+    var ae = document.activeElement, focoId = null;
+    if (ae && ae.getAttribute && ae.getAttribute('data-fid')) focoId = '[data-fid="' + ae.getAttribute('data-fid') + '"]';
+    else if (ae && ae.id && /^(flt|cflt|novoIn)$/.test(ae.id)) focoId = '#' + ae.id;
     var pane = $('.pane'), navs = $('.navs'), lst = $('.act-list');
     var sp = pane ? pane.scrollTop : 0, sn = navs ? navs.scrollTop : 0, sl = lst ? lst.scrollTop : 0;
     var a = curAmb(), P = S.view === 'proj';
@@ -103,13 +106,14 @@
         '<div class="scrim' + (S.sb ? ' on' : '') + '" id="scrim"></div>' +
         '<aside class="sidebar' + (S.sb ? ' open' : '') + '">' + sidebar() + '</aside>' +
         '<main class="main">' + (P ? projMain() : (a ? ambMain(a) : vazio())) + '</main>' +
-      '</div>' + activity() + '<div class="toast" id="toast"></div>';
+      '</div>' + activity() + (window.EVAX ? window.EVAX.overlay() : '') + '<div class="toast" id="toast"></div>';
     bind();
     var np = $('.pane'), nn = $('.navs'), nl = $('.act-list');
+    if (window.EVAX) window.EVAX.after();
     if (np) np.scrollTop = sp;
     if (nn) nn.scrollTop = sn;
     if (nl) nl.scrollTop = sl;
-    if (focoId) { var f = $('#' + focoId); if (f) { f.focus(); try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) {} } }
+    if (focoId) { var f = $(focoId); if (f) { f.focus(); try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) {} } }
   }
 
   function banner() {
@@ -213,8 +217,9 @@
       '<p>Esta área ainda funciona na interface clássica. ' + esc(texto) + '</p>' +
       '<button class="btn" data-legado="' + aba + '">Abrir na interface clássica</button></section>';
   }
-  function tabArtes() { return legado('Mapa de Artes', 'mapa', 'Peças, revisões (R00, R01) e o PDF continuam lá, com tudo o que você já usa.'); }
-  function tabRender() { return legado('Render IA', 'render', 'Os prompts por cena e o arquivo .txt continuam lá.'); }
+  function ext(n, a) { return window.EVAX && window.EVAX[n] ? window.EVAX[n](a) : ''; }
+  function tabArtes(a) { return ext('artes', a); }
+  function tabRender(a) { return ext('render', a); }
   function tabExp(a) {
     var arq = arquivosKit([a]);
     var run = S.act.run, extra = (S.cotasP ? arq.filter(function (x) { return x.tipo === 'planta'; }).length : 0);
@@ -228,7 +233,7 @@
   /* ----- projeto ----- */
   function projMain() {
     var l = ambs(), np = nPend();
-    var tabs = [['kit', 'Ambientes', l.length], ['exp', 'Exportar kit', null], ['planta', 'Planta e elétrica', null], ['pre', 'Predefinição', null], ['logos', 'Logos', null], ['ui', 'Interface', null]];
+    var tabs = [['kit', 'Ambientes', l.length], ['exp', 'Exportar kit', null], ['planta', 'Planta e elétrica', null], ['mapa', 'Mapa de Artes', null], ['pre', 'Predefinição', null], ['logos', 'Logos', null], ['ui', 'Interface', null]];
     return '<div class="mh"><div class="crumb"><span>Projeto</span></div>' +
       '<div class="mh-r"><div style="min-width:0"><h1>' + esc(S.projeto || 'Projeto') + '</h1><div class="meta">' +
         '<span><b class="num">' + l.length + '</b> ambientes</span><span><b class="num">' + totalCenas() + '</b> cenas no kit</span>' +
@@ -236,7 +241,7 @@
       '</div></div><div class="acts"><button class="btn pri" id="expKit"' + (l.length ? '' : ' disabled') + '>' + I('export') + 'Exportar kit completo</button></div></div></div>' +
       '<nav class="tabs">' + tabs.map(function (t) {
         return '<button class="tab' + (S.ptab === t[0] ? ' on' : '') + '" data-ptab="' + t[0] + '">' + t[1] + (t[2] != null ? '<span class="badge num">' + t[2] + '</span>' : '') + '</button>';
-      }).join('') + '</nav><div class="pane">' + ({ kit: projKit, pre: projPre, logos: projLogos, exp: projExp, planta: projPlanta, ui: projUi }[S.ptab])() + '</div>';
+      }).join('') + '</nav><div class="pane">' + ({ kit: projKit, pre: projPre, logos: projLogos, exp: projExp, planta: projPlanta, mapa: projMapa, ui: projUi }[S.ptab])() + '</div>';
   }
   function projKit() {
     var l = ambs();
@@ -282,7 +287,7 @@
     return '<div class="stack">' + res +
       '<section class="card"><div class="card-b">' +
       opt('Pasta do kit', 'Cada ambiente vira uma subpasta com o nome completo.', '<div style="display:flex;gap:8px;align-items:center;min-width:0"><span class="hint" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px" title="' + esc(S.pasta) + '">' + esc(S.pasta || 'Nenhuma escolhida') + '</span><button class="btn sm" id="pastaBtn">' + I('folder') + 'Escolher</button></div>') +
-      opt('Largura das imagens', 'A altura segue a proporção de cada cena.', '<select id="largSel">' + [[3840, '3840 px (4K)'], [2560, '2560 px'], [1920, '1920 px']].map(function (r) { return '<option value="' + r[0] + '"' + (S.larg === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>') +
+      opt('Largura das imagens', 'A altura segue a proporção de cada cena.', '<select id="largSel">' + [[3840, '3840 px (4K)'], [2560, '2560 px (2K)'], [1920, '1920 px (FHD)'], [1280, '1280 px (HD)']].map(function (r) { return '<option value="' + r[0] + '"' + (S.larg === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>') +
       opt('ISO com cotas', 'Ligado: a ISO sai com largura, profundidade e altura. Desligado: sai limpa. É sempre uma imagem só.', sw('cotasSw', S.cotas)) +
       opt('Cotas parciais de altura na ISO', 'Além da altura geral, cota cada nível: parede até a testeira (ex.: 2,50 m + 0,70 m). Só aparece na ISO com cotas.', sw('niveisSw', S.niveis)) +
       opt('Planta também com cotas', 'Gera a planta limpa e uma segunda "PLANTA - cotas" com largura, profundidade e a área do piso.', sw('cotasPSw', S.cotasP)) +
@@ -347,8 +352,9 @@
     q('#plIgnorar', function () { su('planta_ignorar'); });
     q('#xAjustar', function () { S.view = 'proj'; S.ptab = 'planta'; renderAll(); });
   }
-  function projPre() { return legado('Predefinição de exportação', 'pres', 'Fundo, resolução, corte automático, cotas e planta continuam lá.'); }
-  function projLogos() { return legado('Logos', 'logos', 'Remover fundo, recolorir e exportar o PNG continuam lá.'); }
+  function projPre() { return ext('pre'); }
+  function projLogos() { return ext('logos'); }
+  function projMapa() { return ext('mapa'); }
   function projUi() {
     return '<div class="stack"><section class="card"><div class="card-b">' +
       opt('Tema', 'Escuro é o padrão; o claro serve para sala bem iluminada.', '<div class="seg"><button data-tema="dark" class="' + (S.tema === 'dark' ? 'on' : '') + '">Escuro</button><button data-tema="light" class="' + (S.tema === 'light' ? 'on' : '') + '">Claro</button></div>') +
@@ -402,6 +408,7 @@
 
   /* ---------- eventos ---------- */
   function irPara(id) { S.view = 'amb'; S.amb = id; S.sb = false; S.ren = false; S.conf = false; S.pick = {}; S.cf = ''; renderAll(); }
+  function salvarCfg() { if (window.EVAX) window.EVAX.salvar(); }
   function q(id, fn) { var el = $(id); if (el) el.onclick = fn; }
   function abrirNovo() { S.novo = true; S.sb = window.innerWidth < 720; renderAll(); var i = $('#novoIn'); if (i) i.focus(); }
   function exportar(ids) {
@@ -412,7 +419,8 @@
     S.log = true; S.logTab = 'exp';
     log('info', ids ? 'Exportando ' + lista.map(function (a) { return a.nome; }).join(', ') : 'Exportação do kit iniciada');
     renderAll();
-    var cfg = { pasta: S.pasta, largura: S.larg, cotas: S.cotas, cotas_planta: S.cotasP, cotas_niveis: S.niveis };
+    var cfg = { pasta: S.pasta, largura: S.larg, cotas: S.cotas, cotas_planta: S.cotasP, cotas_niveis: S.niveis,
+               fundo: S.fundo, corte: S.corte, corte_pct: S.cortePct, ia: S.ia, linhas: S.linhas };
     if (ids) cfg.ambientes = ids;
     su('kit_exportar', JSON.stringify(cfg));
   }
@@ -507,10 +515,10 @@
     q('#expAmb', function () { exportar([S.amb]); });
     q('#goExp', function () { exportar(null); });
     q('#pastaBtn', function () { su('kit_pasta_escolher'); });
-    var ls = $('#largSel'); if (ls) ls.onchange = function () { S.larg = parseInt(ls.value, 10) || 3840; };
-    var cs = $('#cotasSw'); if (cs) cs.onchange = function () { S.cotas = cs.checked; renderAll(); };
-    var nv = $('#niveisSw'); if (nv) nv.onchange = function () { S.niveis = nv.checked; };
-    var cp = $('#cotasPSw'); if (cp) cp.onchange = function () { S.cotasP = cp.checked; renderAll(); };
+    var ls = $('#largSel'); if (ls) ls.onchange = function () { S.larg = parseInt(ls.value, 10) || 3840; salvarCfg(); };
+    var cs = $('#cotasSw'); if (cs) cs.onchange = function () { S.cotas = cs.checked; salvarCfg(); renderAll(); };
+    var nv = $('#niveisSw'); if (nv) nv.onchange = function () { S.niveis = nv.checked; salvarCfg(); };
+    var cp = $('#cotasPSw'); if (cp) cp.onchange = function () { S.cotasP = cp.checked; salvarCfg(); renderAll(); };
     q('#renBtn', function () { S.ren = true; renderAll(); var i = $('#renIn'); if (i) { i.focus(); i.select(); } });
     var ri = $('#renIn');
     if (ri) {
@@ -518,7 +526,7 @@
       var fim = function () {
         if (ok) return; ok = true; S.ren = false;
         var nome = tira(ri.value);
-        if (nome && nome !== antigo) { S.pend = 'Ambiente renomeado: ' + antigo + ' → ' + nome; acao({ acao: 'renomear', id: S.amb, nome: nome }); } else { renderAll(); }
+        if (nome && nome !== antigo) { if (window.EVAX) window.EVAX.renomeou(antigo, nome); S.pend = 'Ambiente renomeado: ' + antigo + ' → ' + nome; acao({ acao: 'renomear', id: S.amb, nome: nome }); } else { renderAll(); }
       };
       ri.onkeydown = function (e) { if (e.key === 'Enter') fim(); if (e.key === 'Escape') { ok = true; S.ren = false; renderAll(); } };
       ri.onblur = fim;
@@ -592,7 +600,7 @@
     if (t === 'logos') { S.view = 'proj'; S.ptab = 'logos'; }
     else if (t === 'mapa') { S.view = 'amb'; S.tab = 'artes'; }
     else if (t === 'render') { S.view = 'amb'; S.tab = 'render'; }
-    else if (t === 'pres') { S.view = 'proj'; S.ptab = 'exp'; }
+    else if (t === 'pres') { S.view = 'proj'; S.ptab = 'pre'; }
     renderAll();
   };
   window.plantaCfg = function (c) { S.pl = c || {}; renderAll(); };
@@ -637,7 +645,11 @@
     renderAll();
   };
   var sujoT = null;
-  window.mapaSujo = function () { clearTimeout(sujoT); sujoT = setTimeout(function () { su('kit_estado'); }, 900); };
+  window.setScenes = function () {};
+  window.mapaSujo = function () { if (window.EVAX) window.EVAX.sujo(); clearTimeout(sujoT); sujoT = setTimeout(function () { su('kit_estado'); }, 900); };
+
+  window.EVA = { S: S, su: su, esc: esc, I: I, $: $, $$: $$, q: q, renderAll: renderAll, toast: toast, log: log, opt: opt, sw: sw, cor: cor,
+                 tira: tira, ambs: ambs, todas: todas, curAmb: curAmb, TIPO: TIPO };
 
   /* ---------- início ---------- */
   document.documentElement.setAttribute('data-theme', S.tema);
