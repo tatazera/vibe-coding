@@ -98,6 +98,7 @@
         '<div class="logo">' + I('cube') + '</div><div class="brand">EVA <span>Stand1</span></div>' +
         (S.projeto ? '<div class="proj" title="' + esc(S.projeto) + '">' + I('folder') + '<span>' + esc(S.projeto) + '</span></div>' : '') +
         '<div class="sp"></div>' +
+        '<button class="ib' + (S.upd && S.upd.estado === 'novo' ? ' upd-on' : '') + '" id="updBtn" aria-label="Verificar atualização" title="Verificar atualização">' + I('refresh') + '</button>' +
         '<button class="ib" id="themeBtn" aria-label="Alternar tema" title="Alternar tema">' + I(S.tema === 'dark' ? 'sun' : 'moon') + '</button>' +
         (S.versao ? '<button class="ver" id="verBtn" title="Procurar atualização">v' + esc(S.versao) + '</button>' : '') +
       '</header>' + banner() +
@@ -156,7 +157,7 @@
 
   /* ----- ambiente ----- */
   function ambMain(a) {
-    var tabs = [['cenas', 'layers', 'Cenas', a.cenas.length], ['artes', 'image', 'Artes', null], ['render', 'spark', 'Render IA', null], ['exp', 'export', 'Exportar', null]];
+    var tabs = [['cenas', 'layers', 'Cenas', a.cenas.length], ['artes', 'image', 'Artes', null], ['render', 'spark', 'Render', null], ['exp', 'export', 'Exportar', null]];
     var titulo = S.ren ? '<input class="inp" id="renIn" value="' + esc(a.nome) + '" aria-label="Novo nome do conjunto" style="font-size:22px;font-weight:700;height:42px;max-width:100%">'
                        : '<h1>' + esc(a.nome) + '</h1>';
     var tps = ORDEM.map(function (t) { var n = a.cenas.filter(function (c) { return c.tipo_sym === t; }).length; return n ? '<span class="chip ' + t + '">' + n + ' ' + TIPO[t] + '</span>' : ''; }).join('');
@@ -453,6 +454,7 @@
     q('#tipBtn', function () { setDicas(!S.dicas); });
     q('#themeBtn', function () { setTema(S.tema === 'dark' ? 'light' : 'dark'); });
     q('#verBtn', function () { su('check_update'); toast('Procurando atualização…'); });
+    q('#updBtn', function () { su('check_update'); toast('Procurando atualização…'); });
     q('#menuBtn', function () { S.sb = !S.sb; renderAll(); });
     q('#scrim', function () { S.sb = false; renderAll(); });
     q('#logBtn', function () { S.log = !S.log; renderAll(); });

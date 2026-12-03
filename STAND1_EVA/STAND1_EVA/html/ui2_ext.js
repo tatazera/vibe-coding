@@ -98,16 +98,16 @@
      ====================================================================== */
   var TIPOS_PROJ = [['estande', 'Estande'], ['interna', 'Interna de estande'], ['externo', 'Estande externo'], ['cenografia', 'Cenografia']];
   function subsDe(sid) { return (S.rd.store[sid] && S.rd.store[sid].subs) || []; }
-  // Cenas do Render IA: as do ambiente + outras que você incluir (vistas, renders, qualquer cena do modelo).
+  // Cenas do Render: começa vazio; entram só as que você incluir (qualquer cena do modelo).
   function extrasLer() { try { return JSON.parse(localStorage.getItem('eva_rd_extra') || '{}'); } catch (e) { return {}; } }
   function extrasGravar(o) { try { localStorage.setItem('eva_rd_extra', JSON.stringify(o)); } catch (e) {} }
   function extrasChave(a) { return (S.projeto || '') + '|' + a.chave; }
   function extrasDe(a) {
     var ids = extrasLer()[extrasChave(a)] || [], vivas = {};
     E.todas().forEach(function (c) { vivas[c.sid] = c; });
-    return ids.map(function (id) { return vivas[id]; }).filter(function (c) { return c && c.amb !== a.chave; });
+    return ids.map(function (id) { return vivas[id]; }).filter(function (c) { return !!c; });
   }
-  function cenasRender(a) { return a.cenas.concat(extrasDe(a)); }
+  function cenasRender(a) { return extrasDe(a); }
   function linhasGerais() { return String(S.rd.crit || '').split('\n').map(tira).filter(function (c) { return c !== ''; }); }
 
   X.render = function (a) {
@@ -120,14 +120,14 @@
       '<textarea class="inp area" data-xi="rd-crit" data-fid="rd-crit" rows="3" placeholder="Uma frase por linha">' + esc(S.rd.crit) + '</textarea></div></div></section>';
     var extras = extrasDe(a);
     var cartas = lista.map(function (c) {
-      var subs = subsDe(c.sid), fora = !a.cenas.some(function (x) { return x.sid === c.sid; });
+      var subs = subsDe(c.sid), fora = c.amb !== a.chave;
       var linhas = subs.map(function (it, i) {
         return '<div class="sub"><input class="inp" data-xi="rd-de" data-sid="' + esc(c.sid) + '" data-i="' + i + '" data-fid="de_' + esc(c.sid) + '_' + i + '" placeholder="Elemento (ex.: linhas amarelas das colunas)" value="' + esc(it.de) + '">' +
           '<span class="seta">→</span><input class="inp" data-xi="rd-para" data-sid="' + esc(c.sid) + '" data-i="' + i + '" data-fid="pa_' + esc(c.sid) + '_' + i + '" placeholder="Por / fica assim (ex.: fita LED branco frio)" value="' + esc(it.para) + '">' +
           '<button class="ib sm" data-x="rd-del" data-sid="' + esc(c.sid) + '" data-i="' + i + '" title="Remover ajuste" aria-label="Remover ajuste">' + I('x') + '</button></div>';
       }).join('');
       return '<section class="card"><div class="card-h"><div style="display:flex;gap:10px;align-items:center;min-width:0"><span class="chip ' + c.tipo_sym + '">' + esc(E.TIPO[c.tipo_sym]) + '</span><h3 style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(c.nome) + '</h3>' + (fora ? '<span class="hint">' + (c.amb ? 'de outro conjunto' : 'fora dos conjuntos') + '</span>' : '') + '</div>' +
-        '<div style="display:flex;gap:8px">' + (fora ? '<button class="btn ghost sm" data-x="rd-tirar" data-sid="' + esc(c.sid) + '" title="Tirar esta cena do Render IA (ela continua no modelo)">Tirar</button>' : '') +
+        '<div style="display:flex;gap:8px"><button class="btn ghost sm" data-x="rd-tirar" data-sid="' + esc(c.sid) + '" title="Remover do Render (a cena continua no modelo)">Remover</button>' +
         '<button class="btn sm" data-x="rd-copy" data-nome="' + esc(c.nome) + '">Copiar prompt</button></div></div><div class="card-b">' +
         '<pre class="prompt" data-prompt="' + esc(c.nome) + '" data-x="rd-copy" data-nome="' + esc(c.nome) + '" title="Clique para copiar">' + esc(S.rd.prompts[c.nome] || 'Gerando…') + '</pre>' +
         '<div class="leg" style="margin:12px 0 6px">Ajustes da cena</div>' +
@@ -135,14 +135,15 @@
     }).join('');
     var jaTem = {}; lista.forEach(function (c) { jaTem[c.sid] = true; });
     var outras = E.todas().filter(function (c) { return !jaTem[c.sid]; });
-    var seletor = outras.length ? '<section class="card"><div class="card-h"><h3>Incluir outra cena</h3></div><div class="card-b" style="padding:6px 8px">' +
+    outras.sort(function (x, y) { return (x.amb === a.chave ? 0 : 1) - (y.amb === a.chave ? 0 : 1); });   // as do conjunto primeiro
+    var seletor = outras.length ? '<section class="card"><div class="card-h"><h3>Incluir cena</h3></div><div class="card-b" style="padding:6px 8px">' +
       outras.map(function (c) {
         return '<div class="row pick" style="cursor:pointer;grid-template-columns:auto minmax(0,1fr) auto auto" data-x="rd-incluir" data-sid="' + esc(c.sid) + '" role="button" tabindex="0"><span class="chip ' + c.tipo_sym + '">' + esc(E.TIPO[c.tipo_sym]) + '</span><span class="t1">' + esc(c.nome) + '</span>' +
-          '<span class="hint">' + (c.amb ? 'em outro conjunto' : 'fora dos conjuntos') + '</span><span class="hint">＋ incluir</span></div>';
+          '<span class="hint">' + (c.amb === a.chave ? 'neste conjunto' : (c.amb ? 'em outro conjunto' : 'fora dos conjuntos')) + '</span><span class="hint">＋ incluir</span></div>';
       }).join('') + '</div></section>' : '';
-    if (!lista.length) cartas = '<div class="empty" style="padding:20px 0">' + I('spark') + '<b>Sem cenas</b></div>';
+    if (!lista.length) cartas = '<div class="empty" style="padding:20px 0">' + I('spark') + '<b>Nenhuma cena incluída</b></div>';
     return '<div class="stack">' + gerais + cartas + seletor +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-x="rd-copyall">Copiar todos</button><button class="btn ghost" data-x="rd-txt">Salvar .txt</button></div></div>';
+      (lista.length ? '<div><button class="btn pri" data-x="rd-txt">' + I('export') + 'Salvar .txt</button></div>' : '') + '</div>';
   };
 
   var buildT = null;

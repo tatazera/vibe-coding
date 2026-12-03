@@ -54,7 +54,7 @@ svg.i { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.
 .logo { width:28px; height:28px; border-radius:8px; background:var(--grad); display:grid; place-items:center; color:#fff; flex:none; }
 .logo svg { width:17px; height:17px; }
 .brand { font-weight:700; font-size:16px; letter-spacing:.02em; display:flex; gap:6px; align-items:baseline; white-space:nowrap; }
-.brand span { font-weight:500; color:var(--fg2); }
+.brand span { font-weight:500; color:var(--fg2); text-transform:uppercase; letter-spacing:.04em; }
 .proj { display:flex; align-items:center; gap:7px; color:var(--fg2); font-size:12.5px; padding:4px 10px; border:1px solid var(--line); border-radius:999px; background:var(--s2); margin-left:6px; min-width:0; }
 .proj span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .sp { flex:1; }
@@ -354,3 +354,6 @@ h1 { text-transform:uppercase; letter-spacing:.02em; }
 .exp-c { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
 .exp-t { display:flex; align-items:center; gap:8px; cursor:pointer; }
 .exp-t > span:first-child { text-transform:uppercase; font-size:11px; font-weight:600; letter-spacing:.06em; color:var(--fg2); }
+/* botão de atualização: ponto do degradê quando há versão nova */
+#updBtn { position:relative; }
+#updBtn.upd-on::after { content:''; position:absolute; top:5px; right:5px; width:7px; height:7px; border-radius:50%; background:var(--grad); }
