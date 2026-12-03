@@ -79,7 +79,6 @@
   X.pre = function () {
     return '<div class="stack">' +
       '<section class="card"><div class="card-b">' +
-      opt('Pasta do kit', '', '<div style="display:flex;gap:8px;align-items:center;min-width:0"><span class="hint" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px" title="' + esc(S.pasta) + '">' + esc(S.pasta || 'Nenhuma escolhida') + '</span><button class="btn sm" id="pastaBtn">' + I('folder') + 'Escolher</button></div>') +
       opt('Estilo do print', 'Como está na cena: sai exatamente como no SketchUp. Otimizado para IA: muda o estilo só durante a exportação e devolve ao fim.',
         seg('pre-ia', [['0', 'Como está na cena'], ['1', 'Otimizado para IA']], S.ia ? '1' : '0')) +
       (S.ia ? opt('Linhas das arestas', 'Finas mantêm as arestas (separam planos de mesma cor). Sem linhas esconde todas.', sel('pre-linhas', [['finas', 'Finas (recomendado)'], ['sem', 'Sem linhas']], S.linhas)) : '') +

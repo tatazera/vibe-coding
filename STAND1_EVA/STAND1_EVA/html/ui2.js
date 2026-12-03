@@ -286,6 +286,9 @@
           (falhas ? '<br>Falharam: ' + esc(falhas) : '') + '<br><a href="#" id="verLog">Ver detalhes no registro</a></div></div>';
     }
     return '<div class="stack">' + res +
+      '<section class="card"><div class="card-b">' +
+      opt('Pasta de saída', '', '<div style="display:flex;gap:8px;align-items:center;min-width:0"><span class="hint" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:320px" title="' + esc(S.pasta) + '">' + esc(S.pasta || 'Nenhuma escolhida') + '</span><button class="btn sm" id="pastaBtn">' + I('folder') + 'Escolher</button></div>') +
+      '</div></section>' +
       '<section class="card"><div class="card-h"><h3>Conjuntos</h3><span class="hint">' + total + ' imagens</span></div>' +
       (l.length ? l.map(function (a) { return linhaExp(a, run); }).join('') : '<div class="card-b"><p class="hint" style="margin:0">Nenhum conjunto ainda.</p></div>') +
       '</section>' +
@@ -377,7 +380,7 @@
   function q(id, fn) { var el = $(id); if (el) el.onclick = fn; }
   function abrirNovo() { S.novo = true; S.sb = window.innerWidth < 720; renderAll(); var i = $('#novoIn'); if (i) i.focus(); }
   function exportar(ids) {
-    if (!S.pasta) { toast('Escolha a pasta do kit primeiro'); S.view = 'proj'; S.ptab = 'pre'; renderAll(); return; }
+    if (!S.pasta) { toast('Escolha a pasta de saída primeiro'); S.view = 'proj'; S.ptab = 'exp'; renderAll(); return; }
     var lista = ids ? ambs().filter(function (a) { return ids.indexOf(a.chave) >= 0; }) : ambs();
     S.fila = arquivosKit(lista).map(function (x) { return { sid: x.sid, cena: x.cena, pasta: x.pasta, arq: x.arq, estado: 'espera' }; });
     S.expo = null; S.act = { run: true, txt: 'Preparando a exportação…', pct: 0 };
@@ -465,7 +468,7 @@
         S.log = false;                      // a pendência leva até o lugar; o painel sai da frente
         if (p.sid) { su('ir_para_cena', p.sid); toast('Indo para a cena'); }
         if (p.amb) { S.tab = 'cenas'; irPara(p.amb); }
-        else if (p.go === 'pasta') { S.view = 'proj'; S.ptab = 'pre'; renderAll(); }
+        else if (p.go === 'pasta') { S.view = 'proj'; S.ptab = 'exp'; renderAll(); }
         else if (p.go === 'novo') { abrirNovo(); }
         else renderAll();
       };
