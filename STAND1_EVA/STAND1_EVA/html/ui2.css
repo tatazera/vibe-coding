@@ -357,3 +357,17 @@ h1 { text-transform:uppercase; letter-spacing:.02em; }
 /* botão de atualização: ponto do degradê quando há versão nova */
 #updBtn { position:relative; }
 #updBtn.upd-on::after { content:''; position:absolute; top:5px; right:5px; width:7px; height:7px; border-radius:50%; background:var(--grad); }
+
+/* Mapa de Artes: blocos por ambiente e rodapé com opções + ações */
+.mp-bloco { display:flex; flex-direction:column; gap:10px; }
+.mp-grp { display:flex; align-items:center; gap:12px; padding:6px 2px; border-bottom:1px solid var(--line); }
+.mp-grp .inp.bare { font-weight:700; text-transform:uppercase; letter-spacing:.07em; font-size:13px; max-width:340px; }
+.mp-foot { padding:14px 16px; display:flex; flex-direction:column; gap:14px; }
+.mp-foot-t { display:flex; align-items:center; gap:22px; flex-wrap:wrap; }
+.mp-foot-b { display:flex; gap:8px; flex-wrap:wrap; }
+
+.sug-side { margin-top:6px; width:100%; background:none; border:0; color:var(--fg3); font:inherit; font-size:12px; padding:6px 10px; text-align:left; cursor:pointer; border-radius:8px; }
+.sug-side:hover { color:var(--fg); background:var(--s3); }
+
+#preBtn.on { background:var(--s4); color:var(--fg); }
+.acts #preBtn { width:36px; height:36px; }

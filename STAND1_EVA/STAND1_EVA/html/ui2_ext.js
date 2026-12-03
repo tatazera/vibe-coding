@@ -268,7 +268,6 @@
   var M = S.mp, salvaT = null;
   function pecasDe(id) { return M.pecas.filter(function (p) { return p.amb === id; }); }
   function peca(id) { return M.pecas.filter(function (p) { return p.id === id; })[0]; }
-  function mapaAmbDe(a) { if (!a) return null; var n = norm(a.nome); return M.amb.filter(function (x) { return norm(x.nome) === n; })[0] || null; }
   function ambValido(id) { return M.amb.some(function (a) { return a.id === id; }); }
 
   function mpSalvar() { clearTimeout(salvaT); salvaT = setTimeout(mpSalvarAgora, 350); }
@@ -284,21 +283,17 @@
   }
   function mpFlush() { if (salvaT) mpSalvarAgora(); }
 
-  // Cada ambiente do kit tem o seu ambiente no Mapa (pelo nome): criado na primeira vez que a aba abre.
-  function garantirAmb(a) {
-    var x = mapaAmbDe(a); if (x) return x;
-    if (M.amb.length === 1 && /^AMBIENTE \d+$/.test(M.amb[0].nome) && !pecasDe(M.amb[0].id).length) {
-      M.amb[0].nome = norm(a.nome); mpSalvarAgora(); return M.amb[0];
-    }
+  // O Mapa de Artes é independente dos conjuntos de cenas: as peças ficam numa lista só e podem ser
+  // agrupadas em ambientes (cada ambiente vira uma prancha). Sem grupos, é uma prancha só.
+  X.renomeou = function () {};
+  function ambAtivo() { return M.amb.filter(function (z) { return z.id === M.ativo; })[0] || M.amb[0] || null; }
+  function novoAmb() {
     var n = 0; M.amb.forEach(function (z) { var k = parseInt(String(z.id).replace(/\D/g, ''), 10) || 0; if (k > n) n = k; });
-    x = { id: 'a' + (n + 1), nome: norm(a.nome) };
-    M.amb.push(x); mpSalvarAgora(); return x;
+    var nome = 'AMBIENTE ' + (M.amb.length + 1);
+    while (M.amb.some(function (z) { return norm(z.nome) === nome; })) nome += ' B';
+    var x = { id: 'a' + (n + 1), nome: nome };
+    M.amb.push(x); M.ativo = x.id; mpSalvarAgora(); return x;
   }
-  X.renomeou = function (antigo, novo) {
-    if (!M.carregado) return;
-    var n = norm(antigo), x = M.amb.filter(function (z) { return norm(z.nome) === n; })[0];
-    if (x) { x.nome = norm(novo); mpSalvarAgora(); }
-  };
 
   window.mapaEstado = function (s) {
     M.amb = s.ambientes || []; M.pecas = s.pecas || []; M.rev = s.rev || M.rev; M.ativo = s.ativo;
@@ -351,7 +346,7 @@
 
   // Captura ao vivo da seleção do SketchUp (redesenhada à parte, para não perder o que você digita).
   function capHtml() {
-    var sl = M.sel, c = M.cap, a = E.curAmb(), x = mapaAmbDe(a);
+    var sl = M.sel, c = M.cap, x = M.amb.length > 1 ? ambAtivo() : null;
     if (!sl || !sl.n) return '<div class="cap-empty">' + I('target') + '<div><b>Selecione a arte no SketchUp</b></div></div>';
     if (!sl.pecas || !sl.pecas.length) return '<div class="cap-empty">' + I('alert') + '<div><b>A seleção não tem arte para medir</b></div></div>';
     var ps = sl.pecas, um = ps.length === 1, dup = ps.filter(function (p) { return p.dup; })[0];
@@ -377,6 +372,7 @@
       '<button class="tog' + (c.fv ? ' on' : '') + '" data-x="mp-fv" title="A arte é impressa dos dois lados">Frente e verso</button>' +
       '<label class="chk" title="Junta TUDO o que está selecionado numa peça só (largura total × altura máxima). Útil para uma frase com várias letras soltas."><input type="checkbox" data-xi="mp-junto"' + (c.junto ? ' checked' : '') + '> Juntar seleção</label>' +
       '<label class="chk" title="Painel modulado (ex.: parede de vidro em octanorm): junta as seções numa peça só com a medida total, desenha cada seção no lugar e cota seção por seção."><input type="checkbox" data-xi="mp-sec"' + (c.sec ? ' checked' : '') + '> Seccionado</label></div>' +
+      (M.amb.length > 1 ? '<div class="cap-row2"><span class="leg" style="display:inline">Ambiente</span><select data-xi="mp-ativo">' + M.amb.map(function (z) { return '<option value="' + esc(z.id) + '"' + (z.id === (x && x.id) ? ' selected' : '') + '>' + esc(z.nome) + '</option>'; }).join('') + '</select></div>' : '') +
       '<div class="cap-row2"><input class="inp" style="flex:1;min-width:160px" data-xi="mp-obs" data-fid="mp-obs" maxlength="140" autocomplete="off" placeholder="Observação (sai em vermelho)" value="' + esc(c.obs) + '">' +
       '<button class="btn pri" data-x="mp-add"' + (sl.grande ? ' disabled' : '') + '>' + (dup ? '＋ Adicionar mesmo assim' : (um ? '＋ Adicionar' : '＋ Adicionar ' + ps.length + ' peças')) + '</button></div></div></div>';
   }
@@ -407,52 +403,47 @@
       '<button class="tog' + (p.fv ? ' on' : '') + '" data-x="mp-pfv" data-pid="' + esc(p.id) + '">Frente e verso</button><span style="flex:1"></span>' +
       '<button class="btn ghost sm" data-x="mp-trocar" data-pid="' + esc(p.id) + '" title="Selecione a nova arte no SketchUp e clique: troca a ORIGEM mantendo nome, quantidade e conjunto">⟳ Trocar origem</button></div>' +
       '<div class="mp-row"><input class="inp" style="flex:1;min-width:140px" data-xi="mp-pobs" data-pid="' + esc(p.id) + '" data-fid="po_' + esc(p.id) + '" maxlength="140" placeholder="Observação (sai em vermelho)" value="' + esc(p.obs || '') + '">' +
-      '<select data-xi="mp-pamb" data-pid="' + esc(p.id) + '" title="Mover para outro ambiente">' + opts + '</select></div>' + av + '</div>';
+      (M.amb.length > 1 ? '<select data-xi="mp-pamb" data-pid="' + esc(p.id) + '" title="Mover para outro ambiente">' + opts + '</select>' : '') + '</div>' + av + '</div>';
   }
 
-  X.artes = function (a) {
-    if (!M.carregado) return '<div class="empty">' + I('image') + '<b>Lendo o Mapa de Artes…</b></div>';
-    var x = mapaAmbDe(a);
-    if (!x) return '<div class="empty">' + I('image') + '<b>Preparando o conjunto no Mapa…</b></div>';
-    var ps = pecasDe(x.id);
-    var desfazer = M.undo ? '<div class="callout info">' + I('info') + '<div class="grow">Peça «' + esc(M.undo.nome) + '» removida.</div><button class="btn sm" data-x="mp-undo">Desfazer</button></div>' : '';
-    return '<div class="stack"><section class="card"><div class="card-h"><h3>Adicionar peça</h3></div><div class="card-b" id="mpCapBox">' + capHtml() + '</div></section>' +
-      bannerRev() + desfazer +
-      '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-weight:600">' + ps.length + ' ' + (ps.length === 1 ? 'peça' : 'peças') + ' neste conjunto</b>' +
-      '<span class="hint" id="mpSujo" style="display:' + (M.sujo ? '' : 'none') + ';color:var(--warn)">● Modelo alterado</span><span style="flex:1"></span>' +
-      '<button class="btn ghost sm" data-x="mp-atualizar" title="Relê do modelo a medida de todas as peças">' + I('refresh') + 'Atualizar do modelo</button>' +
-      '<button class="btn pri sm" data-x="mp-gerar-um"' + (M.ocupado || !ps.length ? ' disabled' : '') + '>Gerar mapa deste conjunto</button></div>' +
-      (ps.length ? '<div class="mp-grid">' + ps.map(cartaoPeca).join('') + '</div>' : '<div class="empty" style="padding:28px 0">' + I('image') + '<b>Nenhuma peça neste conjunto</b></div>') + '</div>';
-  };
+  function grupoHtml(z, ps, varios) {
+    var cab = '';
+    if (varios) {
+      cab = '<div class="mp-grp"><input class="inp bare" data-xi="mp-gnome" data-gid="' + esc(z.id) + '" data-fid="gn_' + esc(z.id) + '" maxlength="60" value="' + esc(z.nome) + '" title="Nome do ambiente (vira o título da prancha)">' +
+        '<span class="hint">' + ps.length + (ps.length === 1 ? ' peça' : ' peças') + '</span><span style="flex:1"></span>' +
+        (ps.length ? '' : '<button class="ib sm" data-x="mp-gdel" data-gid="' + esc(z.id) + '" title="Remover ambiente vazio" aria-label="Remover ambiente">' + I('x') + '</button>') + '</div>';
+    }
+    return '<section class="mp-bloco">' + cab + (ps.length ? '<div class="mp-grid">' + ps.map(cartaoPeca).join('') + '</div>' : '<div class="hint" style="padding:6px 2px">Nenhuma peça neste ambiente.</div>') + '</section>';
+  }
 
-  // Projeto: revisões, geração do mapa de todos os ambientes, PDF, nomes rápidos.
+  // Mapa de Artes: toda a comunicação visual do projeto numa tela só.
   X.mapa = function () {
     if (!M.carregado) return '<div class="empty">' + I('image') + '<b>Lendo o Mapa de Artes…</b></div>';
-    var kit = E.ambs(), total = M.pecas.length;
-    var linhas = M.amb.filter(function (z) { return pecasDe(z.id).length || kit.some(function (a) { return norm(a.nome) === norm(z.nome); }); }).map(function (z) {
-      var n = pecasDe(z.id).length, noKit = kit.some(function (a) { return norm(a.nome) === norm(z.nome); });
-      return '<tr><td><b style="font-weight:600">' + esc(z.nome) + '</b></td><td class="num">' + n + '</td><td>' + (noKit ? '<span class="chip ok nrm">' + I('check') + 'No kit</span>' : '<span class="chip warn nrm">' + I('alert') + 'Sem conjunto no kit</span>') + '</td></tr>';
-    }).join('');
+    var total = M.pecas.length, varios = M.amb.length > 1;
     var comPecas = M.amb.filter(function (z) { return pecasDe(z.id).length; }).length;
-    return '<div class="stack">' + bannerRev() +
-      '<section class="card"><div class="card-b">' +
-      opt('Cena 16:9', 'Cria (ou atualiza no lugar) uma cena enquadrando cada prancha.', sw('mpCenas', M.cenas)) +
-      opt('Destacar alterações', 'Marca na prancha o que mudou desde a última revisão.', sw('mpDest', M.destaque)) +
-      opt('Etiquetas', 'Nome e medida ao lado de cada peça.', sw('mpEtiq', M.etiquetas)) +
-      opt('Nomes rápidos', 'Botões de nome no painel de captura. Valem para todos os projetos.', '<button class="btn sm" data-x="mp-editnomes">✎ Editar lista</button>') +
-      '</div></section>' +
-      '<section class="card"><div class="card-h"><h3>Conjuntos do mapa</h3><span class="hint">' + total + ' peça(s)' + (M.rev.rotulo ? ' · última revisão ' + esc(M.rev.rotulo) : ' · nenhuma revisão emitida') + '</span></div>' +
-      (linhas ? '<table class="tbl"><thead><tr><th>Conjunto</th><th class="num">Peças</th><th></th></tr></thead><tbody>' + linhas + '</tbody></table>' : '<div class="card-b"><span class="hint">Nenhuma peça ainda.</span></div>') + '</section>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-      '<button class="btn pri" data-x="mp-gerar-todos"' + (M.ocupado || !comPecas ? ' disabled' : '') + '>Gerar mapa · ' + comPecas + ' conjunto(s) · ' + total + ' peça(s)</button>' +
-      '<button class="btn" data-x="mp-pdf"' + (M.ocupado || !comPecas ? ' disabled' : '') + ' title="Gera (ou atualiza) as pranchas e salva um PDF: página de resumo com todas as peças + uma prancha 16:9 por conjunto">📄 PDF</button>' +
-      (M.ocupado ? '<button class="btn ghost" data-x="mp-cancelar">✕ Cancelar</button>' : '') +
-      '<button class="btn ghost" data-x="mp-atualizar">' + I('refresh') + 'Atualizar do modelo</button></div></div>';
+    var desfazer = M.undo ? '<div class="callout info">' + I('info') + '<div class="grow">Peça «' + esc(M.undo.nome) + '» removida.</div><button class="btn sm" data-x="mp-undo">Desfazer</button></div>' : '';
+    var lista = total
+      ? M.amb.filter(function (z) { return varios || pecasDe(z.id).length; }).map(function (z) { return grupoHtml(z, pecasDe(z.id), varios); }).join('')
+      : '<div class="empty" style="padding:28px 0">' + I('image') + '<b>Nenhuma peça adicionada</b></div>';
+    function tg(id, rotulo, on) { return '<label class="exp-t"><span>' + rotulo + '</span>' + sw(id, on) + '</label>'; }
+    return '<div class="stack">' + bannerRev() + desfazer +
+      '<section class="card"><div class="card-h"><h3>Adicionar peça</h3></div><div class="card-b" id="mpCapBox">' + capHtml() + '</div></section>' +
+      '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-weight:600">' + total + ' ' + (total === 1 ? 'peça' : 'peças') +
+      (varios ? ' · ' + M.amb.length + ' ambientes' : '') + '</b>' +
+      '<span class="hint" id="mpSujo" style="display:' + (M.sujo ? '' : 'none') + ';color:var(--warn)">● Modelo alterado</span><span style="flex:1"></span>' +
+      '<button class="btn ghost sm" data-x="mp-novoamb">＋ Novo ambiente</button>' +
+      '<button class="btn ghost sm" data-x="mp-atualizar">' + I('refresh') + 'Atualizar do modelo</button></div>' +
+      lista +
+      '<section class="card mp-foot"><div class="mp-foot-t">' + tg('mpCenas', 'Cena 16:9', M.cenas) + tg('mpDest', 'Destacar alterações', M.destaque) + tg('mpEtiq', 'Etiquetas', M.etiquetas) +
+      '<button class="btn ghost sm" data-x="mp-editnomes">✎ Nomes rápidos</button></div>' +
+      '<div class="mp-foot-b"><button class="btn pri" data-x="mp-gerar-todos"' + (M.ocupado || !comPecas ? ' disabled' : '') + '>Gerar mapa</button>' +
+      '<button class="btn" data-x="mp-pdf"' + (M.ocupado || !comPecas ? ' disabled' : '') + '>PDF</button>' +
+      (M.ocupado ? '<button class="btn ghost" data-x="mp-cancelar">✕ Cancelar</button>' : '') + '</div></section></div>';
   };
 
   function gerar(ids, pdf) {
     mpFlush();
-    if (!ids.length) { E.toast('Adicione peças a um conjunto primeiro'); return; }
+    if (!ids.length) { E.toast('Adicione peças primeiro'); return; }
     M.ocupado = true;
     S.act = { run: true, txt: pdf ? 'Escolha onde salvar o PDF…' : 'Atualizando as medidas do modelo…', pct: 0 };
     ui(pdf ? 'Gerando mapa e PDF' : 'Gerando o mapa de artes', 'info');
@@ -490,17 +481,12 @@
   var garantindo = false;
   X.after = function () {
     var a = E.curAmb();
-    var querMapa = (S.view === 'amb' && S.tab === 'artes' && !!a) || (S.view === 'proj' && S.ptab === 'mapa');
+    var querMapa = S.view === 'proj' && S.ptab === 'mapa';
     if (querMapa !== M.ligado) {
       M.ligado = querMapa;
       su('mapa_ativo', querMapa ? '1' : '0');
       if (querMapa) su('mapa_estado', JSON.stringify({ atualizar: true }));
     }
-    // ambiente do kit sem par no Mapa: cria (uma vez) e redesenha
-    if (S.view === 'amb' && S.tab === 'artes' && a && M.carregado && !mapaAmbDe(a) && !garantindo) {
-      garantindo = true; garantirAmb(a); garantindo = false; E.renderAll(); return;
-    }
-    if (S.view === 'amb' && S.tab === 'artes' && a && M.carregado) { var x = mapaAmbDe(a); if (x && M.ativo !== x.id) { M.ativo = x.id; mpSalvar(); } }
     if (S.view === 'amb' && S.tab === 'render' && a && cenasRender(a).some(function (c) { return !S.rd.prompts[c.nome]; })) X.build();
   };
 
@@ -577,7 +563,7 @@
     'mp-qp': function () { M.cap.qtd = (parseInt(M.cap.qtd, 10) || 0) + 1; var i = $('[data-xi="mp-qtd"]'); if (i) i.value = M.cap.qtd; },
     'mp-fv': function (t) { M.cap.fv = !M.cap.fv; t.classList.toggle('on', M.cap.fv); },
     'mp-add': function () {
-      var sl = M.sel, a = E.curAmb(), x = mapaAmbDe(a), c = M.cap;
+      var sl = M.sel, x = ambAtivo(), c = M.cap;
       if (!sl || !sl.pecas || !sl.pecas.length || !x) return;
       mpFlush();
       var nome = tira(c.nome); lembrarNome(nome);
@@ -598,7 +584,12 @@
     'mp-pfv': function (t) { var p = peca(t.getAttribute('data-pid')); if (!p) return; p.fv = !p.fv; mpSalvar(); E.renderAll(); },
     'mp-trocar': function (t) { mpFlush(); ui('Trocando a origem da peça', 'info'); su('mapa_trocar', JSON.stringify({ id: t.getAttribute('data-pid'), junto: !!M.cap.junto })); },
     'mp-atualizar': function () { mpFlush(); ui('Lendo o modelo…', 'info'); su('mapa_atualizar'); },
-    'mp-gerar-um': function () { var x = mapaAmbDe(E.curAmb()); gerar(x ? [x.id] : [], false); },
+    'mp-novoamb': function () { novoAmb(); E.renderAll(); var i = $('[data-fid="gn_' + M.ativo + '"]'); if (i) { i.focus(); i.select(); } },
+    'mp-gdel': function (t) {
+      var id = t.getAttribute('data-gid'); if (M.amb.length < 2 || pecasDe(id).length) return;
+      M.amb = M.amb.filter(function (z) { return z.id !== id; }); if (M.ativo === id) M.ativo = M.amb[0].id;
+      mpSalvarAgora(); E.renderAll();
+    },
     'mp-gerar-todos': function () { gerar(M.amb.filter(function (z) { return pecasDe(z.id).length; }).map(function (z) { return z.id; }), false); },
     'mp-pdf': function () { gerar(M.amb.filter(function (z) { return pecasDe(z.id).length; }).map(function (z) { return z.id; }), true); },
     'mp-cancelar': function () { su('mapa_cancelar'); }
@@ -628,6 +619,7 @@
     else if (f === 'mp-nome') M.cap.nome = t.value;
     else if (f === 'mp-obs') M.cap.obs = t.value;
     else if (f === 'mp-qtd') M.cap.qtd = Math.max(1, parseInt(t.value, 10) || 1);
+    else if (f === 'mp-gnome') { var g = M.amb.filter(function (z) { return z.id === t.getAttribute('data-gid'); })[0]; if (g) { g.nome = t.value.toUpperCase(); mpSalvar(); } }
     else if ((p = pid && peca(pid))) {
       if (f === 'mp-pnome') p.nome = t.value;
       else if (f === 'mp-pobs') p.obs = t.value;
@@ -656,6 +648,7 @@
       M.cap.sec = t.checked;
       if (t.checked && !M.cap.junto) { M.cap.junto = true; var j = $('[data-xi="mp-junto"]'); if (j) j.checked = true; su('mapa_junto', '1'); }
     }
+    else if (f === 'mp-ativo') { M.ativo = t.value; mpSalvar(); var b2 = $('#mpCapBox'); if (b2) b2.innerHTML = capHtml(); }
     else if (f === 'mp-pamb') {
       var p = peca(t.getAttribute('data-pid')); if (!p) return;
       p.amb = t.value; mpSalvarAgora(); E.renderAll();

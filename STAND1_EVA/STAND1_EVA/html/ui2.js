@@ -11,7 +11,7 @@
   var CAM  = { iso: 'isométrica', planta: 'topo', planta_torta: 'topo inclinado', vista: 'vista reta', vista_torta: 'vista inclinada', persp: 'perspectiva' };
 
   var S = {
-    view: 'amb', amb: null, tab: 'cenas', ptab: 'kit', filter: '', cf: '', pick: {},
+    view: 'amb', amb: null, tab: 'cenas', ptab: 'exp', filter: '', cf: '', pick: {},
     tema: 'dark', dicas: true, sb: false, log: false, logTab: 'pend', ren: false, novo: false, conf: false,
     ks: null, projeto: '', versao: '', upd: null,
     act: { run: false, txt: '', pct: 0 }, hist: [], pend: null,
@@ -152,12 +152,13 @@
           (np ? '<span class="chip nrm warn" title="Pendências">' + np + '</span>' : (l.length ? '<span class="chip nrm ok">' + I('check') + '</span>' : '')) + '</button>' +
         '<div class="sec"><span class="ov">Conjuntos de cenas</span><span class="ov num">' + l.length + '</span></div>' + novo + itens +
       '</div>' +
-      '<div class="side-f"><button id="novoBtn" data-novo="1">' + I('layers') + '<span style="flex:1;text-align:left;white-space:nowrap">Novo conjunto</span><span class="kbd">N</span></button></div>';
+      '<div class="side-f"><button id="novoBtn" data-novo="1">' + I('layers') + '<span style="flex:1;text-align:left;white-space:nowrap">Novo conjunto</span><span class="kbd">N</span></button>' +
+        (soltas().length && l.length ? '<button id="sugSide" class="sug-side">Sugerir pelos nomes (' + soltas().length + ' soltas)</button>' : '') + '</div>';
   }
 
   /* ----- ambiente ----- */
   function ambMain(a) {
-    var tabs = [['cenas', 'layers', 'Cenas', a.cenas.length], ['artes', 'image', 'Artes', null], ['render', 'spark', 'Render', null], ['exp', 'export', 'Exportar', null]];
+    var tabs = [['cenas', 'layers', 'Cenas', a.cenas.length], ['render', 'spark', 'Render', null], ['exp', 'export', 'Exportar', null]];
     var titulo = S.ren ? '<input class="inp" id="renIn" value="' + esc(a.nome) + '" aria-label="Novo nome do conjunto" style="font-size:22px;font-weight:700;height:42px;max-width:100%">'
                        : '<h1>' + esc(a.nome) + '</h1>';
     var tps = ORDEM.map(function (t) { var n = a.cenas.filter(function (c) { return c.tipo_sym === t; }).length; return n ? '<span class="chip ' + t + '">' + n + ' ' + TIPO[t] + '</span>' : ''; }).join('');
@@ -168,7 +169,7 @@
         '<button class="btn ' + (S.conf ? 'danger' : 'ghost') + '" id="delBtn">' + (S.conf ? 'Confirmar exclusão' : 'Excluir') + '</button></div></div></div>' +
       '<nav class="tabs" role="tablist">' + tabs.map(function (t) {
         return '<button class="tab' + (S.tab === t[0] ? ' on' : '') + '" role="tab" aria-selected="' + (S.tab === t[0]) + '" data-tab="' + t[0] + '">' + I(t[1]) + t[2] + (t[3] != null ? '<span class="badge num">' + t[3] + '</span>' : '') + '</button>';
-      }).join('') + '</nav><div class="pane">' + ({ cenas: tabCenas, artes: tabArtes, render: tabRender, exp: tabExp }[S.tab])(a) + '</div>';
+      }).join('') + '</nav><div class="pane">' + ({ cenas: tabCenas, render: tabRender, exp: tabExp }[S.tab])(a) + '</div>';
   }
 
   function linhaCena(c, extra) {
@@ -217,7 +218,6 @@
       '<button class="btn" data-legado="' + aba + '">Abrir na interface clássica</button></section>';
   }
   function ext(n, a) { return window.EVAX && window.EVAX[n] ? window.EVAX[n](a) : ''; }
-  function tabArtes(a) { return ext('artes', a); }
   function tabRender(a) { return ext('render', a); }
   function tabExp(a) {
     return '<div class="stack"><section class="card"><div class="card-b">' +
@@ -228,29 +228,15 @@
   /* ----- projeto ----- */
   function projMain() {
     var l = ambs(), np = nPend();
-    var tabs = [['kit', 'Conjuntos', l.length], ['exp', 'Exportar kit', null], ['planta', 'Planta e elétrica', null], ['mapa', 'Mapa de Artes', null], ['pre', 'Predefinição', null], ['logos', 'Logos', null]];
+    var tabs = [['exp', 'Exportar kit', null], ['planta', 'Planta e elétrica', null], ['mapa', 'Mapa de Artes', null], ['logos', 'Logos', null]];
     return '<div class="mh"><div class="crumb"><span>Projeto</span></div>' +
       '<div class="mh-r"><div style="min-width:0"><h1>' + esc(S.projeto || 'Projeto') + '</h1><div class="meta">' +
         '<span><b class="num">' + l.length + '</b> conjuntos</span><span><b class="num">' + totalCenas() + '</b> cenas no kit</span>' +
         (S.ks ? (np ? '<button class="chip warn nrm" id="pendChip">' + I('alert') + np + (np === 1 ? ' pendência' : ' pendências') + '</button>' : '<span class="chip ok nrm">' + I('check') + 'Sem pendências</span>') : '') +
-      '</div></div><div class="acts"><button class="btn pri" id="expKit"' + (l.length ? '' : ' disabled') + '>' + I('export') + 'Exportar kit completo</button></div></div></div>' +
+      '</div></div><div class="acts"><button class="ib' + (S.ptab === 'pre' ? ' on' : '') + '" id="preBtn" aria-label="Predefinição" title="Predefinição">' + I('gear') + '</button></div></div></div>' +
       '<nav class="tabs">' + tabs.map(function (t) {
         return '<button class="tab' + (S.ptab === t[0] ? ' on' : '') + '" data-ptab="' + t[0] + '">' + t[1] + (t[2] != null ? '<span class="badge num">' + t[2] + '</span>' : '') + '</button>';
-      }).join('') + '</nav><div class="pane">' + ({ kit: projKit, pre: projPre, logos: projLogos, exp: projExp, planta: projPlanta, mapa: projMapa }[S.ptab] || projKit)() + '</div>';
-  }
-  function projKit() {
-    var l = ambs();
-    if (!l.length) return vazio().replace(/^<div class="pane">|<\/div>$/g, '');
-    return '<div class="stack"><section class="card tw"><table class="tbl"><thead><tr><th>Conjunto</th><th>Cenas</th><th></th></tr></thead><tbody>' +
-      l.map(function (a) {
-        var ch = '<div style="display:flex;gap:4px;flex-wrap:wrap">' + ORDEM.filter(function (t) { return tem(a, t); }).map(function (t) {
-          var n = a.cenas.filter(function (c) { return c.tipo_sym === t; }).length; return '<span class="chip ' + t + '">' + (n > 1 ? n + ' ' : '') + TIPO[t] + '</span>'; }).join('') + '</div>';
-        var w = avs(a);
-        return '<tr style="cursor:pointer" data-amb="' + esc(a.chave) + '"><td><b style="font-weight:600">' + esc(a.nome) + '</b></td><td class="nw">' + (a.cenas.length ? ch : '<span class="hint">vazio</span>') + '</td>' +
-          '<td>' + (w.length ? '<span class="chip warn nrm" title="' + esc(w.map(function (x) { return x.t; }).join(' · ')) + '">' + I('alert') + esc(w[0].t) + (w.length > 1 ? ' +' + (w.length - 1) : '') + '</span>' : '<span class="chip ok nrm">' + I('check') + 'Pronto</span>') + '</td></tr>';
-      }).join('') + '</tbody></table></section>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-novo="1">＋ Novo conjunto</button>' +
-      (soltas().length ? '<button class="btn ghost" id="sugBtn">Sugerir pelos nomes (' + soltas().length + ' soltas)</button>' : '') + '</div></div>';
+      }).join('') + '</nav><div class="pane">' + ({ pre: projPre, logos: projLogos, exp: projExp, planta: projPlanta, mapa: projMapa }[S.ptab] || projExp)() + '</div>';
   }
   // Nome de arquivo no kit: ISO/PLANTA sem número quando há uma só; várias (e VISTA/RENDER) numeradas.
   // Tem que ficar igual a Kit.plano_exportacao (kit.rb).
@@ -436,6 +422,7 @@
     });
     var cf = $('#cflt'); if (cf) cf.oninput = function () { S.cf = cf.value; renderAll(); };
     q('#sugBtn', function () { S.pend = null; acao({ acao: 'sugerir' }); });
+    q('#sugSide', function () { S.pend = null; acao({ acao: 'sugerir' }); });
     var ni = $('#novoIn');
     if (ni) {
       var feito = false;
@@ -487,7 +474,7 @@
     q('#updGo', function () { S.upd.estado = 'baixando'; renderAll(); su('install_update', S.upd.rbz); });
     q('#updNo', function () { S.upd = null; renderAll(); });
     bindPlanta();
-    q('#expKit', function () { S.view = 'proj'; S.ptab = 'exp'; renderAll(); });
+    q('#preBtn', function () { S.view = 'proj'; S.ptab = S.ptab === 'pre' ? 'exp' : 'pre'; renderAll(); });
     $$('[data-expone]').forEach(function (b) { b.onclick = function () { exportar([b.getAttribute('data-expone')]); }; });
     $$('[data-expop]').forEach(function (c) { c.onchange = function () {
       var id = c.getAttribute('data-id'), k = c.getAttribute('data-expop'), a = ambs().filter(function (x) { return x.chave === id; })[0];
@@ -575,7 +562,7 @@
   // Atalhos da barra de ferramentas do SketchUp (mostrar_aba) e mudanças no modelo.
   window.switchTab = function (t) {
     if (t === 'logos') { S.view = 'proj'; S.ptab = 'logos'; }
-    else if (t === 'mapa') { S.view = 'amb'; S.tab = 'artes'; }
+    else if (t === 'mapa') { S.view = 'proj'; S.ptab = 'mapa'; }
     else if (t === 'render') { S.view = 'amb'; S.tab = 'render'; }
     else if (t === 'pres') { S.view = 'proj'; S.ptab = 'pre'; }
     renderAll();
