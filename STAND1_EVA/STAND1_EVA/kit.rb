@@ -161,7 +161,7 @@ module STAND1
         destinos = {}; arquivos = []; avisos = []
         res[:ambientes].each do |a|
           if a[:cenas].empty?
-            avisos << "#{a[:nome]}: ambiente sem cenas (nada exportado)."
+            avisos << "#{a[:nome]}: conjunto sem cenas (nada exportado)."
             next
           end
           pasta = pasta_segura(a[:nome])
@@ -182,7 +182,7 @@ module STAND1
         model = Sketchup.active_model
         atual = STAND1::EVA.read_project_text(model, 'kit_pasta').to_s
         ini = File.directory?(atual) ? atual : (STAND1::EVA.ultima_pasta('kit') rescue '')
-        dir = UI.select_directory(title: 'Pasta do kit (uma subpasta por ambiente)', directory: ini.to_s)
+        dir = UI.select_directory(title: 'Pasta do kit (uma subpasta por conjunto)', directory: ini.to_s)
         return unless dir && File.directory?(dir)
         STAND1::EVA.write_project_text(model, 'kit_pasta', dir)
         dlg.execute_script("window.kitPasta(#{dir.tr('\\', '/').to_json})") if dlg
@@ -323,7 +323,7 @@ module STAND1
         when 'remover'  then remover!(est, cfg['id'], cfg['sids']); foco = cfg['id']
         when 'sugerir'
           n = sugerir!(est, cenas(model))
-          aviso = n.zero? ? 'Nenhuma cena solta com nome de ambiente.' : "#{n} cenas distribuídas pelos nomes"
+          aviso = n.zero? ? 'Nenhuma cena solta com nome de conjunto.' : "#{n} cenas distribuídas pelos nomes"
         end
         persistir(model, est)
         enviar(dlg, foco, aviso)

@@ -1255,7 +1255,7 @@ module STAND1
           end
           { nome: a['nome'], itens: itens }
         end.reject { |q| q[:itens].empty? }
-        return notify('Nenhuma peça nos ambientes marcados.', false, dlg) if quadros.empty?
+        return notify('Nenhuma peça nos conjuntos marcados.', false, dlg) if quadros.empty?
 
         rev = est['rev_n'].nil? ? 'REV 00' : "REV #{format('%02d', est['rev_n'])}"
         pdf = nil

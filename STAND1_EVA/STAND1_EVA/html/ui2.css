@@ -331,3 +331,16 @@ pre.prompt:hover { border-color:var(--line2); }
 .modal-f { display:flex; gap:8px; align-items:center; margin-top:12px; }
 @media (max-width:720px) { .cap-form { flex-direction:column; } .cap-prev { width:100%; } .logo-grid { grid-template-columns:1fr; } .mp-grid { grid-template-columns:1fr; } }
 .seg button { white-space:nowrap; }
+
+/* Hierarquia tipográfica: tudo em maiúsculas.
+   Título (h1 / cabeçalho de bloco) = grande, negrito, barra do degradê.
+   Legenda (rótulo de opção, sub-rótulo) = menor, peso médio, cor secundária. */
+h1 { text-transform:uppercase; letter-spacing:.02em; }
+.crumb { text-transform:uppercase; font-size:11px; font-weight:600; letter-spacing:.08em; }
+.card-h h3 { text-transform:uppercase; font-size:13px; font-weight:700; letter-spacing:.07em; color:var(--fg);
+  position:relative; padding-left:11px; }
+.card-h h3::before { content:''; position:absolute; left:0; top:2px; bottom:2px; width:3px; border-radius:2px; background:var(--grad); }
+.card-h > .hint, .card-h .hint { text-transform:uppercase; font-size:11px; font-weight:600; letter-spacing:.06em; }
+.opt .l b, .leg { text-transform:uppercase; font-size:12px !important; font-weight:500 !important; letter-spacing:.06em; color:var(--fg2); }
+.opt .l b, .leg { display:block; }
+.tip, .tipbtn { display:none !important; }

@@ -77,7 +77,7 @@
 
   /* ----- aba Predefinição ----- */
   X.pre = function () {
-    return '<div class="stack"><div class="hint">Valem para toda exportação do kit. Ficam salvas neste computador.</div>' +
+    return '<div class="stack">' +
       '<section class="card"><div class="card-b">' +
       opt('Estilo do print', 'Como está na cena: sai exatamente como no SketchUp. Otimizado para IA: muda o estilo só durante a exportação e devolve ao fim.',
         seg('pre-ia', [['0', 'Como está na cena'], ['1', 'Otimizado para IA']], S.ia ? '1' : '0')) +
@@ -92,7 +92,7 @@
       opt('Cotas parciais de altura na ISO', 'Cota cada nível: parede até a testeira. Só aparece na ISO com cotas.', sw('preNiveis', S.niveis)) +
       opt('Planta também com cotas', 'Gera a planta limpa e uma segunda "PLANTA - cotas" com largura, profundidade e área do piso.', sw('preCotasP', S.cotasP)) +
       '</div></section>' +
-      '<div class="hint">Cores e tamanhos da planta e da elétrica ficam em <b style="color:var(--fg)">Planta e elétrica</b>.</div></div>';
+      '</div>';
   };
 
   /* ======================================================================
@@ -100,30 +100,50 @@
      ====================================================================== */
   var TIPOS_PROJ = [['estande', 'Estande'], ['interna', 'Interna de estande'], ['externo', 'Estande externo'], ['cenografia', 'Cenografia']];
   function subsDe(sid) { return (S.rd.store[sid] && S.rd.store[sid].subs) || []; }
+  // Cenas do Render IA: as do ambiente + outras que você incluir (vistas, renders, qualquer cena do modelo).
+  function extrasLer() { try { return JSON.parse(localStorage.getItem('eva_rd_extra') || '{}'); } catch (e) { return {}; } }
+  function extrasGravar(o) { try { localStorage.setItem('eva_rd_extra', JSON.stringify(o)); } catch (e) {} }
+  function extrasChave(a) { return (S.projeto || '') + '|' + a.chave; }
+  function extrasDe(a) {
+    var ids = extrasLer()[extrasChave(a)] || [], vivas = {};
+    E.todas().forEach(function (c) { vivas[c.sid] = c; });
+    return ids.map(function (id) { return vivas[id]; }).filter(function (c) { return c && c.amb !== a.chave; });
+  }
+  function cenasRender(a) { return a.cenas.concat(extrasDe(a)); }
   function linhasGerais() { return String(S.rd.crit || '').split('\n').map(tira).filter(function (c) { return c !== ''; }); }
 
   X.render = function (a) {
-    if (!a.cenas.length) return '<div class="empty">' + I('spark') + '<b>Este ambiente não tem cenas</b><span>Adicione as cenas na aba Cenas para gerar os prompts.</span></div>';
-    var gerais = '<section class="card"><div class="card-h"><h3>Ajustes do projeto</h3><span class="hint">valem para todos os ambientes</span></div><div class="card-b">' +
+    var lista = cenasRender(a);
+    var gerais = '<section class="card"><div class="card-h"><h3>Ajustes do projeto</h3></div><div class="card-b">' +
       opt('Tipo de projeto', 'Muda o texto de base do prompt.', seg('rd-tipo', TIPOS_PROJ, S.rd.tipo)) +
       opt('Iluminação', '', seg('rd-luz', [['frio', 'Branco frio'], ['quente', 'Branco quente']], S.rd.luz)) +
       opt('Pessoas', '', seg('rd-pub', [['1', 'Com público'], ['0', 'Sem público']], S.rd.pub ? '1' : '0')) +
-      '<div style="padding-top:12px;border-top:1px solid var(--line)"><b style="font-weight:600">Ajustes gerais</b><div class="hint" style="margin:2px 0 8px">Uma frase por linha. Ex.: Piso em manta vinílica cimento queimado cinza claro</div>' +
+      '<div style="padding-top:12px;border-top:1px solid var(--line)"><b class="leg" style="margin-bottom:8px">Ajustes gerais</b>' +
       '<textarea class="inp area" data-xi="rd-crit" data-fid="rd-crit" rows="3" placeholder="Uma frase por linha">' + esc(S.rd.crit) + '</textarea></div></div></section>';
-    var cartas = a.cenas.map(function (c) {
-      var subs = subsDe(c.sid);
+    var extras = extrasDe(a);
+    var cartas = lista.map(function (c) {
+      var subs = subsDe(c.sid), fora = !a.cenas.some(function (x) { return x.sid === c.sid; });
       var linhas = subs.map(function (it, i) {
         return '<div class="sub"><input class="inp" data-xi="rd-de" data-sid="' + esc(c.sid) + '" data-i="' + i + '" data-fid="de_' + esc(c.sid) + '_' + i + '" placeholder="Elemento (ex.: linhas amarelas das colunas)" value="' + esc(it.de) + '">' +
           '<span class="seta">→</span><input class="inp" data-xi="rd-para" data-sid="' + esc(c.sid) + '" data-i="' + i + '" data-fid="pa_' + esc(c.sid) + '_' + i + '" placeholder="Por / fica assim (ex.: fita LED branco frio)" value="' + esc(it.para) + '">' +
           '<button class="ib sm" data-x="rd-del" data-sid="' + esc(c.sid) + '" data-i="' + i + '" title="Remover ajuste" aria-label="Remover ajuste">' + I('x') + '</button></div>';
       }).join('');
-      return '<section class="card"><div class="card-h"><div style="display:flex;gap:10px;align-items:center;min-width:0"><span class="chip ' + c.tipo_sym + '">' + esc(E.TIPO[c.tipo_sym]) + '</span><h3 style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(c.nome) + '</h3></div>' +
-        '<button class="btn sm" data-x="rd-copy" data-nome="' + esc(c.nome) + '">Copiar prompt</button></div><div class="card-b">' +
+      return '<section class="card"><div class="card-h"><div style="display:flex;gap:10px;align-items:center;min-width:0"><span class="chip ' + c.tipo_sym + '">' + esc(E.TIPO[c.tipo_sym]) + '</span><h3 style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(c.nome) + '</h3>' + (fora ? '<span class="hint">' + (c.amb ? 'de outro conjunto' : 'fora dos conjuntos') + '</span>' : '') + '</div>' +
+        '<div style="display:flex;gap:8px">' + (fora ? '<button class="btn ghost sm" data-x="rd-tirar" data-sid="' + esc(c.sid) + '" title="Tirar esta cena do Render IA (ela continua no modelo)">Tirar</button>' : '') +
+        '<button class="btn sm" data-x="rd-copy" data-nome="' + esc(c.nome) + '">Copiar prompt</button></div></div><div class="card-b">' +
         '<pre class="prompt" data-prompt="' + esc(c.nome) + '" data-x="rd-copy" data-nome="' + esc(c.nome) + '" title="Clique para copiar">' + esc(S.rd.prompts[c.nome] || 'Gerando…') + '</pre>' +
-        '<div class="hint" style="margin:12px 0 6px">Ajustes só desta cena <span style="opacity:.8">· salvos na própria cena, dentro do arquivo do SketchUp</span></div>' +
+        '<div class="leg" style="margin:12px 0 6px">Ajustes da cena</div>' +
         linhas + '<button class="btn ghost sm" data-x="rd-add" data-sid="' + esc(c.sid) + '">＋ Adicionar ajuste</button></div></section>';
     }).join('');
-    return '<div class="stack">' + gerais + cartas +
+    var jaTem = {}; lista.forEach(function (c) { jaTem[c.sid] = true; });
+    var outras = E.todas().filter(function (c) { return !jaTem[c.sid]; });
+    var seletor = outras.length ? '<section class="card"><div class="card-h"><h3>Incluir outra cena</h3></div><div class="card-b" style="padding:6px 8px">' +
+      outras.map(function (c) {
+        return '<div class="row pick" style="cursor:pointer;grid-template-columns:auto minmax(0,1fr) auto auto" data-x="rd-incluir" data-sid="' + esc(c.sid) + '" role="button" tabindex="0"><span class="chip ' + c.tipo_sym + '">' + esc(E.TIPO[c.tipo_sym]) + '</span><span class="t1">' + esc(c.nome) + '</span>' +
+          '<span class="hint">' + (c.amb ? 'em outro conjunto' : 'fora dos conjuntos') + '</span><span class="hint">＋ incluir</span></div>';
+      }).join('') + '</div></section>' : '';
+    if (!lista.length) cartas = '<div class="empty" style="padding:20px 0">' + I('spark') + '<b>Sem cenas</b></div>';
+    return '<div class="stack">' + gerais + cartas + seletor +
       '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-x="rd-copyall">Copiar todos</button><button class="btn ghost" data-x="rd-txt">Salvar .txt</button></div></div>';
   };
 
@@ -132,8 +152,8 @@
     clearTimeout(buildT);
     buildT = setTimeout(function () {
       var a = E.curAmb();
-      if (!a || S.view !== 'amb' || S.tab !== 'render' || !a.cenas.length) return;
-      su('build_prompts', JSON.stringify({ scenes: a.cenas.map(function (c) { return c.nome; }), lighting: S.rd.luz, tipo: S.rd.tipo, people: S.rd.pub, general: linhasGerais() }));
+      if (!a || S.view !== 'amb' || S.tab !== 'render' || !cenasRender(a).length) return;
+      su('build_prompts', JSON.stringify({ scenes: cenasRender(a).map(function (c) { return c.nome; }), lighting: S.rd.luz, tipo: S.rd.tipo, people: S.rd.pub, general: linhasGerais() }));
     }, 300);
   };
   window.promptsDone = function (res) {
@@ -175,17 +195,17 @@
       (L.keyOpen ? '<div class="card-b"><div style="display:flex;gap:8px;align-items:center"><input class="inp" style="flex:1" type="' + (L.keyShow ? 'text' : 'password') + '" data-xi="lg-key" data-fid="lg-key" placeholder="Cole sua API key aqui…" value="' + esc(L.key) + '">' +
         '<button class="btn sm" data-x="lg-keyvis">' + (L.keyShow ? 'Ocultar' : 'Mostrar') + '</button></div>' +
         '<a href="#" data-x="lg-getkey" style="display:inline-block;margin-top:8px;font-size:12.5px">Obter key gratuita →</a></div>' : '') + '</section>';
-    var arq = '<section class="card"><div class="card-h"><h3>Imagem da logo</h3><span class="hint">PNG ou JPEG</span></div><div class="card-b">' +
+    var arq = '<section class="card"><div class="card-h"><h3>Imagem da logo</h3></div><div class="card-b">' +
       '<div style="display:flex;gap:8px;align-items:center"><input class="inp" style="flex:1" readonly placeholder="Nenhum arquivo selecionado" value="' + esc(L.file ? L.file.replace(/.*[\\/]/, '') : '') + '"><button class="btn" data-x="lg-choose">Selecionar…</button></div>' +
       '<div class="drop" id="logoDrop">' + I('export') + ' Arraste um PNG ou JPEG aqui</div></div></section>';
-    var prev = tem ? '<div class="logo-grid"><div><div class="hint" style="margin-bottom:6px">Original</div><div class="logo-box">' + (L.orig ? '<img alt="" src="' + esc(L.orig) + '">' : '<span class="hint">Sem prévia</span>') + '</div></div>' +
-      '<div><div class="hint" style="margin-bottom:6px">Resultado</div><div class="logo-box res">' + (L.res ? '<img alt="" src="' + esc(L.res) + '">' : '<span class="hint">Aguardando processamento</span>') + '</div></div></div>' : '';
-    var tint = tem ? '<section class="card"><div class="card-h"><h3>Recolorir logo</h3><span class="hint">cor sólida</span></div><div class="card-b"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+    var prev = tem ? '<div class="logo-grid"><div><div class="leg" style="margin-bottom:6px">Original</div><div class="logo-box">' + (L.orig ? '<img alt="" src="' + esc(L.orig) + '">' : '<span class="hint">Sem prévia</span>') + '</div></div>' +
+      '<div><div class="leg" style="margin-bottom:6px">Resultado</div><div class="logo-box res">' + (L.res ? '<img alt="" src="' + esc(L.res) + '">' : '<span class="hint">Aguardando processamento</span>') + '</div></div></div>' : '';
+    var tint = tem ? '<section class="card"><div class="card-h"><h3>Recolorir logo</h3></div><div class="card-b"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
       '<input type="color" data-xi="lg-color" value="' + esc(validHex(L.hex) ? L.hex : '#1A2DB8') + '" style="width:40px;height:34px;padding:0;border:1px solid var(--line2);border-radius:8px;background:none;cursor:pointer">' +
       '<input class="inp" style="width:110px" data-xi="lg-hex" data-fid="lg-hex" maxlength="7" placeholder="#RRGGBB" value="' + esc(L.hex) + '">' +
       '<button class="btn sm' + (L.eye ? ' pri' : '') + '" data-x="lg-eye" title="Captura a cor de uma face do modelo">⊙ Conta-gotas</button>' +
       '<button class="btn sm" data-x="lg-tint">Aplicar cor</button></div>' +
-      '<div class="hint" style="margin-top:8px">Substitui toda a parte opaca pela cor escolhida, preservando a transparência. Funciona melhor após remover o fundo.</div></div></section>' : '';
+      '</div></section>' : '';
     var st = L.msg ? '<div class="callout ' + (L.msg.k === 'ok' ? 'ok' : (L.msg.k === 'err' ? '' : 'info')) + '">' + I(L.msg.k === 'ok' ? 'check' : (L.msg.k === 'err' ? 'alert' : 'info')) + '<div class="grow">' + esc(L.msg.t) + '</div></div>' : '';
     return '<div class="stack">' + chave + arq + prev + tint + st +
       '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" data-x="lg-rembg"' + (tem && !L.busy ? '' : ' disabled') + '>' + I('wand') + (L.busy ? 'Processando…' : 'Remover fundo') + '</button>' +
@@ -333,13 +353,13 @@
   // Captura ao vivo da seleção do SketchUp (redesenhada à parte, para não perder o que você digita).
   function capHtml() {
     var sl = M.sel, c = M.cap, a = E.curAmb(), x = mapaAmbDe(a);
-    if (!sl || !sl.n) return '<div class="cap-empty">' + I('target') + '<div><b>Selecione a arte no SketchUp</b><span>Uma <b>face</b> (clique triplo pega as vizinhas), um <b>grupo</b> ou um <b>componente</b>. Pode selecionar vários de uma vez; aqui aparece, ao vivo, o que será adicionado.</span></div></div>';
-    if (!sl.pecas || !sl.pecas.length) return '<div class="cap-empty">' + I('alert') + '<div><b>A seleção não tem arte para medir</b><span>Escolha uma face, um grupo ou um componente.</span></div></div>';
+    if (!sl || !sl.n) return '<div class="cap-empty">' + I('target') + '<div><b>Selecione a arte no SketchUp</b></div></div>';
+    if (!sl.pecas || !sl.pecas.length) return '<div class="cap-empty">' + I('alert') + '<div><b>A seleção não tem arte para medir</b></div></div>';
     var ps = sl.pecas, um = ps.length === 1, dup = ps.filter(function (p) { return p.dup; })[0];
     var prev = um ? svgPeca(ps[0].prev, ps[0].w_m, ps[0].h_m, 150, 104)
                   : ps.slice(0, 8).map(function (p) { return p.prev ? svgPeca(p.prev, p.w_m, p.h_m, 62, 46) : ''; }).join('');
     var sub = um ? (ps[0].furos ? ps[0].furos + ' recorte(s) · ' : '') + (ps[0].material || '') + (ps[0].bbox ? ' · caixa envolvente do item' : '')
-                 : 'Cada grupo, componente ou imagem vira uma peça; faces soltas encostadas formam uma só';
+                 : '';
     var aviso = '';
     if (sl.grande) aviso = '⚠ Seleção grande (' + sl.total + ' peças): selecione só a arte.';
     else if (sl.parcial) aviso = '⚠ Seleção muito grande para pré-visualizar por inteiro (' + sl.parcial + ').';
@@ -365,9 +385,9 @@
   function bannerRev() {
     var r = M.rev;
     if (!M.pecas.length) return '';
-    if (r.n === null) return '<div class="callout info">' + I('info') + '<div class="grow">Quando enviar o mapa para a produção, <b>emita a R00</b>: a partir daí o EVA mostra tudo o que mudou no projeto.</div><button class="btn sm" data-x="mp-rev">Emitir R00</button></div>';
-    if (r.pendentes > 0) return '<div class="callout">' + I('alert') + '<div class="grow"><b>' + r.pendentes + ' alteração(ões)</b> desde a ' + esc(r.rotulo) + '. Veja a lista para mandar à produção.</div><button class="btn sm" data-x="mp-rev">Ver lista e emitir ' + esc(r.proxima) + '</button></div>';
-    return '<div class="callout ok">' + I('check') + '<div class="grow">Mapa em dia com a <b>' + esc(r.rotulo) + '</b>. Nenhuma alteração pendente.</div><button class="btn sm" data-x="mp-rev">Ver revisões</button></div>';
+    if (r.n === null) return '<div class="callout info">' + I('info') + '<div class="grow">Nenhuma revisão emitida.</div><button class="btn sm" data-x="mp-rev">Emitir R00</button></div>';
+    if (r.pendentes > 0) return '<div class="callout">' + I('alert') + '<div class="grow"><b>' + r.pendentes + ' alteração(ões)</b> desde a ' + esc(r.rotulo) + '.</div><button class="btn sm" data-x="mp-rev">Ver lista e emitir ' + esc(r.proxima) + '</button></div>';
+    return '<div class="callout ok">' + I('check') + '<div class="grow">Em dia com a <b>' + esc(r.rotulo) + '</b>.</div><button class="btn sm" data-x="mp-rev">Ver revisões</button></div>';
   }
 
   function cartaoPeca(p) {
@@ -386,7 +406,7 @@
       '<button class="ib sm" data-x="mp-del" data-pid="' + esc(p.id) + '" title="Remover peça" aria-label="Remover peça">' + I('x') + '</button></div>' +
       '<div class="mp-row"><div class="stepper"><button data-x="mp-pqm" data-pid="' + esc(p.id) + '" aria-label="Menos">−</button><input type="number" min="1" data-xi="mp-pqtd" data-pid="' + esc(p.id) + '" data-fid="pq_' + esc(p.id) + '" value="' + p.qtd + '"><button data-x="mp-pqp" data-pid="' + esc(p.id) + '" aria-label="Mais">+</button></div>' +
       '<button class="tog' + (p.fv ? ' on' : '') + '" data-x="mp-pfv" data-pid="' + esc(p.id) + '">Frente e verso</button><span style="flex:1"></span>' +
-      '<button class="btn ghost sm" data-x="mp-trocar" data-pid="' + esc(p.id) + '" title="Selecione a nova arte no SketchUp e clique: troca a ORIGEM mantendo nome, quantidade e ambiente">⟳ Trocar origem</button></div>' +
+      '<button class="btn ghost sm" data-x="mp-trocar" data-pid="' + esc(p.id) + '" title="Selecione a nova arte no SketchUp e clique: troca a ORIGEM mantendo nome, quantidade e conjunto">⟳ Trocar origem</button></div>' +
       '<div class="mp-row"><input class="inp" style="flex:1;min-width:140px" data-xi="mp-pobs" data-pid="' + esc(p.id) + '" data-fid="po_' + esc(p.id) + '" maxlength="140" placeholder="Observação (sai em vermelho)" value="' + esc(p.obs || '') + '">' +
       '<select data-xi="mp-pamb" data-pid="' + esc(p.id) + '" title="Mover para outro ambiente">' + opts + '</select></div>' + av + '</div>';
   }
@@ -394,16 +414,16 @@
   X.artes = function (a) {
     if (!M.carregado) return '<div class="empty">' + I('image') + '<b>Lendo o Mapa de Artes…</b></div>';
     var x = mapaAmbDe(a);
-    if (!x) return '<div class="empty">' + I('image') + '<b>Preparando o ambiente no Mapa…</b></div>';
+    if (!x) return '<div class="empty">' + I('image') + '<b>Preparando o conjunto no Mapa…</b></div>';
     var ps = pecasDe(x.id);
     var desfazer = M.undo ? '<div class="callout info">' + I('info') + '<div class="grow">Peça «' + esc(M.undo.nome) + '» removida.</div><button class="btn sm" data-x="mp-undo">Desfazer</button></div>' : '';
-    return '<div class="stack"><section class="card"><div class="card-h"><h3>Adicionar peça</h3><span class="hint">a partir da seleção no SketchUp</span></div><div class="card-b" id="mpCapBox">' + capHtml() + '</div></section>' +
+    return '<div class="stack"><section class="card"><div class="card-h"><h3>Adicionar peça</h3></div><div class="card-b" id="mpCapBox">' + capHtml() + '</div></section>' +
       bannerRev() + desfazer +
-      '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-weight:600">' + ps.length + ' ' + (ps.length === 1 ? 'peça' : 'peças') + ' neste ambiente</b>' +
+      '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-weight:600">' + ps.length + ' ' + (ps.length === 1 ? 'peça' : 'peças') + ' neste conjunto</b>' +
       '<span class="hint" id="mpSujo" style="display:' + (M.sujo ? '' : 'none') + ';color:var(--warn)">● Modelo alterado</span><span style="flex:1"></span>' +
       '<button class="btn ghost sm" data-x="mp-atualizar" title="Relê do modelo a medida de todas as peças">' + I('refresh') + 'Atualizar do modelo</button>' +
-      '<button class="btn pri sm" data-x="mp-gerar-um"' + (M.ocupado || !ps.length ? ' disabled' : '') + '>Gerar mapa deste ambiente</button></div>' +
-      (ps.length ? '<div class="mp-grid">' + ps.map(cartaoPeca).join('') + '</div>' : '<div class="empty" style="padding:28px 0">' + I('image') + '<b>Nenhuma peça neste ambiente</b><span>Selecione a arte no SketchUp, dê um nome e clique em Adicionar.</span></div>') + '</div>';
+      '<button class="btn pri sm" data-x="mp-gerar-um"' + (M.ocupado || !ps.length ? ' disabled' : '') + '>Gerar mapa deste conjunto</button></div>' +
+      (ps.length ? '<div class="mp-grid">' + ps.map(cartaoPeca).join('') + '</div>' : '<div class="empty" style="padding:28px 0">' + I('image') + '<b>Nenhuma peça neste conjunto</b></div>') + '</div>';
   };
 
   // Projeto: revisões, geração do mapa de todos os ambientes, PDF, nomes rápidos.
@@ -412,28 +432,28 @@
     var kit = E.ambs(), total = M.pecas.length;
     var linhas = M.amb.filter(function (z) { return pecasDe(z.id).length || kit.some(function (a) { return norm(a.nome) === norm(z.nome); }); }).map(function (z) {
       var n = pecasDe(z.id).length, noKit = kit.some(function (a) { return norm(a.nome) === norm(z.nome); });
-      return '<tr><td><b style="font-weight:600">' + esc(z.nome) + '</b></td><td class="num">' + n + '</td><td>' + (noKit ? '<span class="chip ok nrm">' + I('check') + 'No kit</span>' : '<span class="chip warn nrm">' + I('alert') + 'Sem ambiente no kit</span>') + '</td></tr>';
+      return '<tr><td><b style="font-weight:600">' + esc(z.nome) + '</b></td><td class="num">' + n + '</td><td>' + (noKit ? '<span class="chip ok nrm">' + I('check') + 'No kit</span>' : '<span class="chip warn nrm">' + I('alert') + 'Sem conjunto no kit</span>') + '</td></tr>';
     }).join('');
     var comPecas = M.amb.filter(function (z) { return pecasDe(z.id).length; }).length;
-    return '<div class="stack"><div class="hint">As peças são adicionadas dentro de cada ambiente (aba Artes). Aqui ficam as revisões e a geração do mapa de todos.</div>' + bannerRev() +
+    return '<div class="stack">' + bannerRev() +
       '<section class="card"><div class="card-b">' +
       opt('Cena 16:9', 'Cria (ou atualiza no lugar) uma cena enquadrando cada prancha.', sw('mpCenas', M.cenas)) +
       opt('Destacar alterações', 'Marca na prancha o que mudou desde a última revisão.', sw('mpDest', M.destaque)) +
       opt('Etiquetas', 'Nome e medida ao lado de cada peça.', sw('mpEtiq', M.etiquetas)) +
       opt('Nomes rápidos', 'Botões de nome no painel de captura. Valem para todos os projetos.', '<button class="btn sm" data-x="mp-editnomes">✎ Editar lista</button>') +
       '</div></section>' +
-      '<section class="card"><div class="card-h"><h3>Ambientes do mapa</h3><span class="hint">' + total + ' peça(s)' + (M.rev.rotulo ? ' · última revisão ' + esc(M.rev.rotulo) : ' · nenhuma revisão emitida') + '</span></div>' +
-      (linhas ? '<table class="tbl"><thead><tr><th>Ambiente</th><th class="num">Peças</th><th></th></tr></thead><tbody>' + linhas + '</tbody></table>' : '<div class="card-b"><span class="hint">Nenhuma peça ainda.</span></div>') + '</section>' +
+      '<section class="card"><div class="card-h"><h3>Conjuntos do mapa</h3><span class="hint">' + total + ' peça(s)' + (M.rev.rotulo ? ' · última revisão ' + esc(M.rev.rotulo) : ' · nenhuma revisão emitida') + '</span></div>' +
+      (linhas ? '<table class="tbl"><thead><tr><th>Conjunto</th><th class="num">Peças</th><th></th></tr></thead><tbody>' + linhas + '</tbody></table>' : '<div class="card-b"><span class="hint">Nenhuma peça ainda.</span></div>') + '</section>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-      '<button class="btn pri" data-x="mp-gerar-todos"' + (M.ocupado || !comPecas ? ' disabled' : '') + '>Gerar mapa · ' + comPecas + ' ambiente(s) · ' + total + ' peça(s)</button>' +
-      '<button class="btn" data-x="mp-pdf"' + (M.ocupado || !comPecas ? ' disabled' : '') + ' title="Gera (ou atualiza) as pranchas e salva um PDF: página de resumo com todas as peças + uma prancha 16:9 por ambiente">📄 PDF</button>' +
+      '<button class="btn pri" data-x="mp-gerar-todos"' + (M.ocupado || !comPecas ? ' disabled' : '') + '>Gerar mapa · ' + comPecas + ' conjunto(s) · ' + total + ' peça(s)</button>' +
+      '<button class="btn" data-x="mp-pdf"' + (M.ocupado || !comPecas ? ' disabled' : '') + ' title="Gera (ou atualiza) as pranchas e salva um PDF: página de resumo com todas as peças + uma prancha 16:9 por conjunto">📄 PDF</button>' +
       (M.ocupado ? '<button class="btn ghost" data-x="mp-cancelar">✕ Cancelar</button>' : '') +
       '<button class="btn ghost" data-x="mp-atualizar">' + I('refresh') + 'Atualizar do modelo</button></div></div>';
   };
 
   function gerar(ids, pdf) {
     mpFlush();
-    if (!ids.length) { E.toast('Adicione peças a um ambiente primeiro'); return; }
+    if (!ids.length) { E.toast('Adicione peças a um conjunto primeiro'); return; }
     M.ocupado = true;
     S.act = { run: true, txt: pdf ? 'Escolha onde salvar o PDF…' : 'Atualizando as medidas do modelo…', pct: 0 };
     ui(pdf ? 'Gerando mapa e PDF' : 'Gerando o mapa de artes', 'info');
@@ -445,7 +465,7 @@
   X.overlay = function () {
     if (M.modal === 'nomes') {
       return '<div class="modal-back" data-x="mp-fechar"><div class="modal" role="dialog" aria-label="Nomes rápidos"><div class="modal-h"><b>Nomes rápidos</b><button class="ib sm" data-x="mp-fechar" aria-label="Fechar">' + I('x') + '</button></div>' +
-        '<div class="hint" style="margin-bottom:8px">Um nome por linha. Aparecem como botões no painel de captura e valem para todos os projetos (ficam salvos neste computador).</div>' +
+        '' +
         '<textarea class="inp area" id="mpNomesTxt" data-fid="mp-nomestxt" spellcheck="false" rows="10">' + esc(M.vocab.join('\n')) + '</textarea>' +
         '<div class="modal-f"><button class="btn ghost sm" data-x="mp-nomespadrao">Restaurar padrão</button><span style="flex:1"></span><button class="btn" data-x="mp-fechar">Cancelar</button><button class="btn pri" data-x="mp-nomessalvar">Salvar</button></div></div></div>';
     }
@@ -458,8 +478,8 @@
         return '<details style="margin:4px 0"><summary class="hint">R' + pad2(h.n) + ' · ' + esc(h.em) + ' · ' + h.alteracoes + ' alteração(ões)</summary><pre class="prompt" style="margin-top:6px">' + esc(h.texto) + '</pre></details>';
       }).join('');
       return '<div class="modal-back" data-x="mp-fechar"><div class="modal" role="dialog" aria-label="' + esc(t) + '"><div class="modal-h"><b>' + esc(t) + '</b><button class="ib sm" data-x="mp-fechar" aria-label="Fechar">' + I('x') + '</button></div>' +
-        '<div class="hint" style="margin-bottom:8px">' + esc(p) + '</div><textarea class="inp area" id="mpRevTxt" readonly spellcheck="false" rows="10">' + esc(txt) + '</textarea>' +
-        (hist ? '<div style="margin-top:10px"><div class="hint" style="margin-bottom:4px">Revisões anteriores</div>' + hist + '</div>' : '') +
+        '<textarea class="inp area" id="mpRevTxt" readonly spellcheck="false" rows="10">' + esc(txt) + '</textarea>' +
+        (hist ? '<div style="margin-top:10px"><div class="leg" style="margin-bottom:4px">Revisões anteriores</div>' + hist + '</div>' : '') +
         '<div class="modal-f"><button class="btn sm" data-x="mp-copiar">Copiar texto</button><span style="flex:1"></span><button class="btn" data-x="mp-fechar">Fechar</button>' + (btn ? '<button class="btn pri" data-x="mp-emitir">' + esc(btn) + '</button>' : '') + '</div></div></div>';
     }
     return '';
@@ -482,7 +502,7 @@
       garantindo = true; garantirAmb(a); garantindo = false; E.renderAll(); return;
     }
     if (S.view === 'amb' && S.tab === 'artes' && a && M.carregado) { var x = mapaAmbDe(a); if (x && M.ativo !== x.id) { M.ativo = x.id; mpSalvar(); } }
-    if (S.view === 'amb' && S.tab === 'render' && a && a.cenas.some(function (c) { return !S.rd.prompts[c.nome]; })) X.build();
+    if (S.view === 'amb' && S.tab === 'render' && a && cenasRender(a).some(function (c) { return !S.rd.prompts[c.nome]; })) X.build();
   };
 
   X.init = function () {
@@ -499,15 +519,17 @@
     'rd-tipo': function (t) { S.rd.tipo = t.getAttribute('data-v'); X.salvar(); S.rd.prompts = {}; E.renderAll(); X.build(); },
     'rd-luz': function (t) { S.rd.luz = t.getAttribute('data-v'); X.salvar(); S.rd.prompts = {}; E.renderAll(); X.build(); },
     'rd-pub': function (t) { S.rd.pub = t.getAttribute('data-v') === '1'; X.salvar(); S.rd.prompts = {}; E.renderAll(); X.build(); },
+    'rd-incluir': function (t) { var a = E.curAmb(); if (!a) return; var o = extrasLer(), k = extrasChave(a); o[k] = o[k] || []; var id = t.getAttribute('data-sid'); if (o[k].indexOf(id) < 0) o[k].push(id); extrasGravar(o); E.renderAll(); X.build(); },
+    'rd-tirar': function (t) { var a = E.curAmb(); if (!a) return; var o = extrasLer(), k = extrasChave(a), id = t.getAttribute('data-sid'); o[k] = (o[k] || []).filter(function (x) { return x !== id; }); extrasGravar(o); E.renderAll(); },
     'rd-copy': function (t) { var n = t.getAttribute('data-nome'), p = S.rd.prompts[n]; if (p) copiar(p, 'Prompt "' + n + '" copiado'); },
     'rd-copyall': function () {
       var a = E.curAmb(); if (!a) return;
-      var txt = a.cenas.filter(function (c) { return S.rd.prompts[c.nome]; }).map(function (c) { return c.nome + '\n' + S.rd.prompts[c.nome]; }).join('\n\n');
-      if (txt) copiar(txt, 'Prompts do ambiente copiados'); else E.toast('Ainda não há prompt');
+      var txt = cenasRender(a).filter(function (c) { return S.rd.prompts[c.nome]; }).map(function (c) { return c.nome + '\n' + S.rd.prompts[c.nome]; }).join('\n\n');
+      if (txt) copiar(txt, 'Prompts do conjunto copiados'); else E.toast('Ainda não há prompt');
     },
     'rd-txt': function () {
       var a = E.curAmb(); if (!a) return;
-      var l = a.cenas.filter(function (c) { return S.rd.prompts[c.nome]; }).map(function (c) { return { scene: c.nome, prompt: S.rd.prompts[c.nome] }; });
+      var l = cenasRender(a).filter(function (c) { return S.rd.prompts[c.nome]; }).map(function (c) { return { scene: c.nome, prompt: S.rd.prompts[c.nome] }; });
       if (!l.length) { E.toast('Não há prompt para salvar'); return; }
       su('export_prompts_txt', JSON.stringify({ prompts: l, name: 'prompts_' + a.nome }));
     },

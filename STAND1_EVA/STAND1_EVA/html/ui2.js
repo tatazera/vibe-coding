@@ -53,7 +53,7 @@
   // Avisos do Ruby (texto curto) -> { k, t, d, sid? }
   function avs(a) {
     return (a.avisos || []).map(function (t) {
-      if (t === 'vazio') return { k: 'warn', t: 'Sem cenas', d: 'Adicione as cenas deste ambiente na lista "Adicionar cenas".' };
+      if (t === 'vazio') return { k: 'warn', t: 'Sem cenas', d: '' };
       if (t === 'sem planta') return { k: 'warn', t: 'Sem planta', d: 'A largura, a profundidade e a área vêm da planta de topo.' };
       if (t === 'sem ISO') return { k: 'warn', t: 'Sem ISO', d: 'A altura geral vem da ISO.' };
       var m = /^"(.*)" inclinada (.*)$/.exec(t);
@@ -71,12 +71,12 @@
     var out = [];
     if (!S.ks) return out;
     if (!todas().length) out.push({ k: 'info', t: 'O modelo não tem cenas', d: 'Salve cenas no SketchUp e volte aqui.' });
-    if (todas().length && !ambs().length) out.push({ k: 'warn', t: 'Nenhum ambiente criado', d: 'Crie um ambiente e escolha as cenas dele.', go: 'novo' });
+    if (todas().length && !ambs().length) out.push({ k: 'warn', t: 'Nenhum conjunto de cenas criado', d: '', go: 'novo' });
     ambs().forEach(function (a) {
       avs(a).forEach(function (x) { out.push({ k: x.k, t: a.nome + ' · ' + x.t, d: x.d, amb: a.chave, sid: x.cena ? sidDaCena(a, x.cena) : null }); });
     });
     var sl = soltas().length;
-    if (sl && ambs().length) out.push({ k: 'info', t: sl + (sl === 1 ? ' cena fora dos ambientes' : ' cenas fora dos ambientes'), d: 'Não vão para o kit. Tudo certo se for de propósito.' });
+    if (sl && ambs().length) out.push({ k: 'info', t: sl + (sl === 1 ? ' cena fora dos conjuntos' : ' cenas fora dos conjuntos'), d: 'Não vão para o kit. Tudo certo se for de propósito.' });
     if (ambs().length && !S.pasta) out.push({ k: 'warn', t: 'Pasta do kit não escolhida', d: 'Escolha onde gravar as imagens.', go: 'pasta' });
     return out;
   }
@@ -91,14 +91,13 @@
     var pane = $('.pane'), navs = $('.navs'), lst = $('.act-list');
     var sp = pane ? pane.scrollTop : 0, sn = navs ? navs.scrollTop : 0, sl = lst ? lst.scrollTop : 0;
     var a = curAmb(), P = S.view === 'proj';
-    app.className = 'app' + (S.dicas ? '' : ' no-tips');
+    app.className = 'app no-tips';
     app.innerHTML =
       '<header class="top">' +
-        '<button class="ib menu-btn" id="menuBtn" aria-label="Abrir ambientes">' + I('menu') + '</button>' +
+        '<button class="ib menu-btn" id="menuBtn" aria-label="Abrir conjuntos">' + I('menu') + '</button>' +
         '<div class="logo">' + I('cube') + '</div><div class="brand">EVA <span>Stand1</span></div>' +
         (S.projeto ? '<div class="proj" title="' + esc(S.projeto) + '">' + I('folder') + '<span>' + esc(S.projeto) + '</span></div>' : '') +
         '<div class="sp"></div>' +
-        '<button class="tipbtn" id="tipBtn" aria-pressed="' + S.dicas + '" title="Mostrar ou esconder as dicas (?)">' + I('bulb') + '<span>Dicas</span></button>' +
         '<button class="ib" id="themeBtn" aria-label="Alternar tema" title="Alternar tema">' + I(S.tema === 'dark' ? 'sun' : 'moon') + '</button>' +
         (S.versao ? '<button class="ver" id="verBtn" title="Procurar atualização">v' + esc(S.versao) + '</button>' : '') +
       '</header>' + banner() +
@@ -130,11 +129,10 @@
 
   function vazio() {
     if (!S.ks) return '<div class="pane"><div class="empty">' + I('layers') + '<b>Lendo as cenas…</b></div></div>';
-    if (!todas().length) return '<div class="pane"><div class="empty">' + I('layers') + '<b>Nenhuma cena no modelo</b><span>Salve cenas no SketchUp e volte aqui.</span></div></div>';
-    return '<div class="pane"><div class="empty">' + I('layers') + '<b>Crie o primeiro ambiente</b>' +
-      '<span>Dê um nome (ex.: KV, ARENA) e escolha as cenas que entram nele. Só o que estiver num ambiente vai para o kit.</span>' +
-      '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;justify-content:center"><button class="btn pri" data-novo="1">＋ Novo ambiente</button>' +
-      '<button class="btn ghost" id="sugBtn" title="Cria ambientes pelos nomes das cenas soltas (PLANTA ARENA → ARENA). Você revisa depois.">Sugerir pelos nomes</button></div></div></div>';
+    if (!todas().length) return '<div class="pane"><div class="empty">' + I('layers') + '<b>Nenhuma cena no modelo</b></div></div>';
+    return '<div class="pane"><div class="empty">' + I('layers') + '<b>Crie o primeiro conjunto de cenas</b>' +
+            '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;justify-content:center"><button class="btn pri" data-novo="1">＋ Novo conjunto</button>' +
+      '<button class="btn ghost" id="sugBtn">Sugerir pelos nomes</button></div></div></div>';
   }
 
   function sidebar() {
@@ -145,24 +143,24 @@
         '<span class="nm">' + esc(a.nome) + '</span><span class="cnt num">' + a.cenas.length + '</span>' +
         '<span class="st" aria-hidden="true"><i class="dot iso' + (tem(a, 'iso') ? ' on' : ' need') + '"></i><i class="dot planta' + (tem(a, 'planta') ? ' on' : ' need') + '"></i><i class="dot vista' + (tem(a, 'vista') ? ' on' : '') + '"></i></span></button>';
     }).join('');
-    if (!itens) itens = '<p class="hint" style="padding:6px 10px;margin:0">' + (l.length ? 'Nenhum ambiente com esse nome.' : 'Nenhum ambiente ainda.') + '</p>';
-    var novo = S.novo ? '<div class="novo-amb"><input class="inp" id="novoIn" placeholder="Nome do ambiente" aria-label="Nome do novo ambiente" maxlength="80"><span class="hint tip">Enter cria · Esc cancela</span></div>' : '';
-    return '<div class="search">' + I('search') + '<input id="flt" type="search" placeholder="Filtrar ambientes" value="' + esc(S.filter) + '" aria-label="Filtrar ambientes"></div>' +
+    if (!itens) itens = '<p class="hint" style="padding:6px 10px;margin:0">' + (l.length ? 'Nenhum conjunto com esse nome.' : 'Nenhum conjunto ainda.') + '</p>';
+    var novo = S.novo ? '<div class="novo-amb"><input class="inp" id="novoIn" placeholder="Nome do conjunto" aria-label="Nome do novo conjunto" maxlength="80"></div>' : '';
+    return '<div class="search">' + I('search') + '<input id="flt" type="search" placeholder="Filtrar conjuntos" value="' + esc(S.filter) + '" aria-label="Filtrar conjuntos"></div>' +
       '<div class="navs">' +
         '<button class="nav' + (S.view === 'proj' ? ' on' : '') + '" data-go="proj">' + I('cube') + '<span class="nm">Projeto</span>' +
           (np ? '<span class="chip nrm warn" title="Pendências">' + np + '</span>' : (l.length ? '<span class="chip nrm ok">' + I('check') + '</span>' : '')) + '</button>' +
-        '<div class="sec"><span class="ov">Ambientes</span><span class="ov num">' + l.length + '</span></div>' + novo + itens +
+        '<div class="sec"><span class="ov">Conjuntos de cenas</span><span class="ov num">' + l.length + '</span></div>' + novo + itens +
       '</div>' +
-      '<div class="side-f"><button id="novoBtn" data-novo="1">' + I('layers') + '<span style="flex:1;text-align:left;white-space:nowrap">Novo ambiente</span><span class="kbd">N</span></button></div>';
+      '<div class="side-f"><button id="novoBtn" data-novo="1">' + I('layers') + '<span style="flex:1;text-align:left;white-space:nowrap">Novo conjunto</span><span class="kbd">N</span></button></div>';
   }
 
   /* ----- ambiente ----- */
   function ambMain(a) {
     var tabs = [['cenas', 'layers', 'Cenas', a.cenas.length], ['artes', 'image', 'Artes', null], ['render', 'spark', 'Render IA', null], ['exp', 'export', 'Exportar', null]];
-    var titulo = S.ren ? '<input class="inp" id="renIn" value="' + esc(a.nome) + '" aria-label="Novo nome do ambiente" style="font-size:22px;font-weight:700;height:42px;max-width:100%">'
+    var titulo = S.ren ? '<input class="inp" id="renIn" value="' + esc(a.nome) + '" aria-label="Novo nome do conjunto" style="font-size:22px;font-weight:700;height:42px;max-width:100%">'
                        : '<h1>' + esc(a.nome) + '</h1>';
     var tps = ORDEM.map(function (t) { var n = a.cenas.filter(function (c) { return c.tipo_sym === t; }).length; return n ? '<span class="chip ' + t + '">' + n + ' ' + TIPO[t] + '</span>' : ''; }).join('');
-    return '<div class="mh"><div class="crumb"><span>Projeto</span>' + I('chev') + '<span>Ambientes</span></div>' +
+    return '<div class="mh"><div class="crumb"><span>Projeto</span>' + I('chev') + '<span>Conjuntos de cenas</span></div>' +
       '<div class="mh-r"><div style="min-width:0">' + titulo +
         '<div class="meta"><span><b class="num">' + a.cenas.length + '</b> ' + (a.cenas.length === 1 ? 'cena' : 'cenas') + '</span>' + tps + '</div></div>' +
       '<div class="acts"><button class="btn" id="renBtn">Renomear</button>' +
@@ -173,23 +171,23 @@
   }
 
   function linhaCena(c, extra) {
-    var sub = (c.pelo_nome ? 'tipo pelo nome' : 'tipo pela câmera') + (c.camera && CAM[c.camera] ? ' · câmera ' + CAM[c.camera] : '') + (c.inclinada ? ' · inclinada ' + c.inclinada + '°' : '');
+    var sub = c.inclinada ? 'inclinada ' + c.inclinada + '°' : '';
     return '<span class="chip ' + c.tipo_sym + '">' + esc(c.tipo) + '</span>' +
-      '<div style="min-width:0"><div class="t1" title="' + esc(c.nome) + '">' + esc(c.nome) + '</div><div class="t2">' + esc(sub) + (extra || '') + '</div></div>';
+      '<div style="min-width:0"><div class="t1" title="' + esc(c.nome) + '">' + esc(c.nome) + '</div>' + ((sub || extra) ? '<div class="t2">' + esc(sub) + (extra ? (sub ? extra : extra.replace(/^ · /, '')) : '') + '</div>' : '') + '</div>';
   }
 
   function tabCenas(a) {
     var h = '<div class="stack">';
     var w = avs(a).filter(function (x) { return x.k === 'warn' && x.t !== 'Sem cenas'; });
     if (w.length) h += '<div class="callout">' + I('alert') + '<div class="grow"><b>' + esc(w.map(function (x) { return x.t; }).join(' · ')) + '</b>' +
-      '<p class="tip">' + esc(w[0].d) + '</p></div></div>';
+      '</div></div>';
 
     // cenas do ambiente
-    h += '<section class="card"><div class="card-h"><h3>Cenas neste ambiente</h3><span class="hint tip">Duplo clique vai para a cena</span></div><div class="list">';
-    if (!a.cenas.length) h += '<div class="empty" style="padding:22px 16px"><b>Nenhuma cena ainda</b><span>Marque as cenas na lista abaixo e clique em Adicionar.</span></div>';
+    h += '<section class="card"><div class="card-h"><h3>Cenas neste conjunto</h3></div><div class="list">';
+    if (!a.cenas.length) h += '<div class="empty" style="padding:22px 16px"><b>Nenhuma cena ainda</b></div>';
     a.cenas.forEach(function (c) {
       h += '<div class="row" data-scene="' + esc(c.sid) + '" tabindex="0">' + linhaCena(c) +
-        '<div class="end"><button class="ib" data-tirar="' + esc(c.sid) + '" title="Tirar deste ambiente" aria-label="Tirar deste ambiente">' + I('x') + '</button></div></div>';
+        '<div class="end"><button class="ib" data-tirar="' + esc(c.sid) + '" title="Tirar deste conjunto" aria-label="Tirar deste conjunto">' + I('x') + '</button></div></div>';
     });
     h += '</div></section>';
 
@@ -197,11 +195,11 @@
     var f = S.cf.toLowerCase();
     var lista = todas().filter(function (c) { return c.amb !== a.chave && (!f || c.nome.toLowerCase().indexOf(f) >= 0); });
     var marcadas = lista.filter(function (c) { return S.pick[c.sid]; }).length;
-    h += '<section class="card"><div class="card-h"><h3>Adicionar cenas</h3><span class="hint">' + soltas().length + ' fora dos ambientes</span></div>' +
+    h += '<section class="card"><div class="card-h"><h3>Adicionar cenas</h3><span class="hint">' + soltas().length + ' fora dos conjuntos</span></div>' +
       '<div class="pick-bar"><div class="search sm">' + I('search') + '<input id="cflt" type="search" placeholder="Filtrar cenas" value="' + esc(S.cf) + '" aria-label="Filtrar cenas"></div>' +
       '<button class="btn sm ghost" id="pickAll"' + (lista.length ? '' : ' disabled') + '>' + (marcadas && marcadas === lista.length ? 'Desmarcar todas' : 'Marcar todas') + '</button>' +
       '<button class="btn sm pri" id="addBtn"' + (marcadas ? '' : ' disabled') + '>＋ Adicionar' + (marcadas ? ' ' + marcadas : '') + '</button></div><div class="list">';
-    if (!lista.length) h += '<p class="hint" style="padding:12px 16px;margin:0">' + (f ? 'Nenhuma cena com esse nome.' : 'Todas as cenas do modelo já estão neste ambiente.') + '</p>';
+    if (!lista.length) h += '<p class="hint" style="padding:12px 16px;margin:0">' + (f ? 'Nenhuma cena com esse nome.' : 'Todas as cenas já estão neste conjunto.') + '</p>';
     lista.forEach(function (c) {
       var dono = c.amb ? ambPorId(c.amb) : null;
       h += '<div class="row pick' + (S.pick[c.sid] ? ' sel' : '') + (dono ? ' outro' : '') + '" data-pick="' + esc(c.sid) + '" tabindex="0">' +
@@ -223,20 +221,20 @@
   function tabExp(a) {
     var arq = arquivosKit([a]);
     var run = S.act.run, extra = (S.cotasP ? arq.filter(function (x) { return x.tipo === 'planta'; }).length : 0);
-    return '<div class="stack"><section class="card"><div class="card-h"><h3>Neste ambiente</h3><span class="hint">' + (arq.length + extra) + ' imagens</span></div><div class="card-b">' +
+    return '<div class="stack"><section class="card"><div class="card-h"><h3>Neste conjunto</h3><span class="hint">' + (arq.length + extra) + ' imagens</span></div><div class="card-b">' +
       (arq.length ? '<div class="hint" style="margin-bottom:8px">Pasta: <b style="font-weight:600;color:var(--fg)">' + esc(pastaDe(a.nome)) + '</b> em ' + esc(S.pasta || 'nenhuma pasta escolhida') + '</div>' +
-        '<div class="hint">' + esc(arq.map(function (x) { return x.arq; }).join(' · ')) + (extra ? ' · + ' + extra + ' planta com cotas' : '') + '</div>' : '<p class="hint" style="margin:0">Este ambiente não tem cenas para exportar.</p>') +
-      '</div></section><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="expAmb"' + (run || !arq.length ? ' disabled' : '') + '>' + I('export') + 'Exportar este ambiente</button>' +
+        '<div class="hint">' + esc(arq.map(function (x) { return x.arq; }).join(' · ')) + (extra ? ' · + ' + extra + ' planta com cotas' : '') + '</div>' : '<p class="hint" style="margin:0">Sem cenas para exportar.</p>') +
+      '</div></section><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="expAmb"' + (run || !arq.length ? ' disabled' : '') + '>' + I('export') + 'Exportar este conjunto</button>' +
       '<button class="btn ghost" id="expCfg">Pasta, largura e cotas</button></div></div>';
   }
 
   /* ----- projeto ----- */
   function projMain() {
     var l = ambs(), np = nPend();
-    var tabs = [['kit', 'Ambientes', l.length], ['exp', 'Exportar kit', null], ['planta', 'Planta e elétrica', null], ['mapa', 'Mapa de Artes', null], ['pre', 'Predefinição', null], ['logos', 'Logos', null], ['ui', 'Interface', null]];
+    var tabs = [['kit', 'Conjuntos', l.length], ['exp', 'Exportar kit', null], ['planta', 'Planta e elétrica', null], ['mapa', 'Mapa de Artes', null], ['pre', 'Predefinição', null], ['logos', 'Logos', null], ['ui', 'Interface', null]];
     return '<div class="mh"><div class="crumb"><span>Projeto</span></div>' +
       '<div class="mh-r"><div style="min-width:0"><h1>' + esc(S.projeto || 'Projeto') + '</h1><div class="meta">' +
-        '<span><b class="num">' + l.length + '</b> ambientes</span><span><b class="num">' + totalCenas() + '</b> cenas no kit</span>' +
+        '<span><b class="num">' + l.length + '</b> conjuntos</span><span><b class="num">' + totalCenas() + '</b> cenas no kit</span>' +
         (S.ks ? (np ? '<button class="chip warn nrm" id="pendChip">' + I('alert') + np + (np === 1 ? ' pendência' : ' pendências') + '</button>' : '<span class="chip ok nrm">' + I('check') + 'Sem pendências</span>') : '') +
       '</div></div><div class="acts"><button class="btn pri" id="expKit"' + (l.length ? '' : ' disabled') + '>' + I('export') + 'Exportar kit completo</button></div></div></div>' +
       '<nav class="tabs">' + tabs.map(function (t) {
@@ -246,7 +244,7 @@
   function projKit() {
     var l = ambs();
     if (!l.length) return vazio().replace(/^<div class="pane">|<\/div>$/g, '');
-    return '<div class="stack"><section class="card tw"><table class="tbl"><thead><tr><th>Ambiente</th><th>Cenas</th><th></th></tr></thead><tbody>' +
+    return '<div class="stack"><section class="card tw"><table class="tbl"><thead><tr><th>Conjunto</th><th>Cenas</th><th></th></tr></thead><tbody>' +
       l.map(function (a) {
         var ch = '<div style="display:flex;gap:4px;flex-wrap:wrap">' + ORDEM.filter(function (t) { return tem(a, t); }).map(function (t) {
           var n = a.cenas.filter(function (c) { return c.tipo_sym === t; }).length; return '<span class="chip ' + t + '">' + (n > 1 ? n + ' ' : '') + TIPO[t] + '</span>'; }).join('') + '</div>';
@@ -254,8 +252,8 @@
         return '<tr style="cursor:pointer" data-amb="' + esc(a.chave) + '"><td><b style="font-weight:600">' + esc(a.nome) + '</b></td><td class="nw">' + (a.cenas.length ? ch : '<span class="hint">vazio</span>') + '</td>' +
           '<td>' + (w.length ? '<span class="chip warn nrm" title="' + esc(w.map(function (x) { return x.t; }).join(' · ')) + '">' + I('alert') + esc(w[0].t) + (w.length > 1 ? ' +' + (w.length - 1) : '') + '</span>' : '<span class="chip ok nrm">' + I('check') + 'Pronto</span>') + '</td></tr>';
       }).join('') + '</tbody></table></section>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-novo="1">＋ Novo ambiente</button>' +
-      (soltas().length ? '<button class="btn ghost" id="sugBtn" title="Cria ambientes pelos nomes das cenas soltas (PLANTA ARENA → ARENA). Você revisa depois.">Sugerir pelos nomes (' + soltas().length + ' soltas)</button>' : '') + '</div></div>';
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-novo="1">＋ Novo conjunto</button>' +
+      (soltas().length ? '<button class="btn ghost" id="sugBtn">Sugerir pelos nomes (' + soltas().length + ' soltas)</button>' : '') + '</div></div>';
   }
   // Nome de arquivo no kit: ISO/PLANTA sem número quando há uma só; várias (e VISTA/RENDER) numeradas.
   // Tem que ficar igual a Kit.plano_exportacao (kit.rb).
@@ -272,7 +270,7 @@
     });
     return out;
   }
-  function opt(l, d, ctl) { return '<div class="opt"><div class="l"><b>' + l + '</b><span class="tip">' + d + '</span></div>' + ctl + '</div>'; }
+  function opt(l, d, ctl) { return '<div class="opt"><div class="l"><b>' + l + '</b></div>' + ctl + '</div>'; }
   function projExp() {
     var arq = arquivosKit(), pastas = {}, ordem = [];
     arq.forEach(function (x) { if (!pastas[x.pasta]) { pastas[x.pasta] = []; ordem.push(x.pasta); } pastas[x.pasta].push(x.arq); });
@@ -286,7 +284,7 @@
     }
     return '<div class="stack">' + res +
       '<section class="card"><div class="card-b">' +
-      opt('Pasta do kit', 'Cada ambiente vira uma subpasta com o nome completo.', '<div style="display:flex;gap:8px;align-items:center;min-width:0"><span class="hint" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px" title="' + esc(S.pasta) + '">' + esc(S.pasta || 'Nenhuma escolhida') + '</span><button class="btn sm" id="pastaBtn">' + I('folder') + 'Escolher</button></div>') +
+      opt('Pasta do kit', '', '<div style="display:flex;gap:8px;align-items:center;min-width:0"><span class="hint" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px" title="' + esc(S.pasta) + '">' + esc(S.pasta || 'Nenhuma escolhida') + '</span><button class="btn sm" id="pastaBtn">' + I('folder') + 'Escolher</button></div>') +
       opt('Largura das imagens', 'A altura segue a proporção de cada cena.', '<select id="largSel">' + [[3840, '3840 px (4K)'], [2560, '2560 px (2K)'], [1920, '1920 px (FHD)'], [1280, '1280 px (HD)']].map(function (r) { return '<option value="' + r[0] + '"' + (S.larg === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>') +
       opt('ISO com cotas', 'Ligado: a ISO sai com largura, profundidade e altura. Desligado: sai limpa. É sempre uma imagem só.', sw('cotasSw', S.cotas)) +
       opt('Cotas parciais de altura na ISO', 'Além da altura geral, cota cada nível: parede até a testeira (ex.: 2,50 m + 0,70 m). Só aparece na ISO com cotas.', sw('niveisSw', S.niveis)) +
@@ -297,7 +295,7 @@
         opt('Elétrica + legenda', 'Símbolos, fita LED e legenda nas plantas do kit.', sw('xEle', S.pl.ele)) : '<p class="hint" style="margin:0">Lendo…</p>') +
       '</div></section>' +
       '<section class="card"><div class="card-h"><h3>O que será gravado</h3><span class="hint">' + (arq.length + cotasN) + ' imagens · ' + ordem.length + ' pastas</span></div><div class="card-b">' +
-      (ordem.length ? ordem.map(function (p) { return '<div style="padding:4px 0"><b style="font-weight:600">' + '<span style="margin-right:8px;display:inline-block;vertical-align:-3px">' + I('folder') + '</span>' + esc(p) + '</b><div class="hint" style="padding-left:22px">' + esc(pastas[p].join(' · ')) + '</div></div>'; }).join('') : '<p class="hint" style="margin:0">Nenhum ambiente com cenas.</p>') +
+      (ordem.length ? ordem.map(function (p) { return '<div style="padding:4px 0"><b style="font-weight:600">' + '<span style="margin-right:8px;display:inline-block;vertical-align:-3px">' + I('folder') + '</span>' + esc(p) + '</b><div class="hint" style="padding-left:22px">' + esc(pastas[p].join(' · ')) + '</div></div>'; }).join('') : '<p class="hint" style="margin:0">Nenhum conjunto com cenas.</p>') +
       '</div></section>' +
       '<div><button class="btn pri" id="goExp"' + (run || !arq.length ? ' disabled' : '') + '>' + I('export') + (run ? 'Exportando…' : 'Exportar kit') + '</button></div></div>';
   }
@@ -317,7 +315,7 @@
     function linha(l, d, id, on, cid, cv) { return opt(l, d, '<div style="display:flex;gap:10px;align-items:center">' + (cid ? cor(cid, cv) : '') + sw(id, on) + '</div>'); }
     return '<div class="stack">' +
       (S.plMsg ? '<div class="callout ' + (S.plMsg.ok ? 'ok' : '') + '">' + I(S.plMsg.ok ? 'check' : 'alert') + '<div>' + esc(S.plMsg.t) + '</div></div>' : '') +
-      '<section class="card"><div class="card-h"><h3>O que sai na planta</h3><span class="hint">vale na exportação, por projeto</span></div><div class="card-b">' +
+      '<section class="card"><div class="card-h"><h3>O que sai na planta</h3></div><div class="card-b">' +
       linha('Projeções acima do corte', 'Tracejado das estruturas acima da linha de corte.', 'plProj', c.proj, 'plCorProj', c.corProj) +
       linha('Grid de 1 m no piso', 'Linhas de 1 m sobre o piso.', 'plGrid', c.grid, 'plCorGrid', c.corGrid) +
       linha('Elétrica + legenda', 'Símbolos de elétrica, fita LED e a tabela de legenda.', 'plEle', c.ele, 'plCorEle', c.corEle) +
@@ -334,7 +332,7 @@
         '<button class="btn" id="plAplicar">Aplicar na cena</button>' +
         '<button class="btn ghost" id="plLimpar">Limpar</button>' +
         '<button class="btn ghost" id="plIgnorar" title="Tira (ou devolve) da planta as peças selecionadas no SketchUp">Ignorar seleção</button></div>' +
-      '<p class="hint tip" style="margin:0">Age só em cenas de topo paralelo. Tomada: clique no piso; ↑↓ troca o tipo, ←→ gira, + − tamanho, Esc sai. O DXF fica de fora daqui por enquanto.</p></div>';
+      '</div>';
   }
   function bindPlanta() {
     [['plProj', 'proj'], ['plGrid', 'grid'], ['plEle', 'ele'], ['xProj', 'proj'], ['xGrid', 'grid'], ['xEle', 'ele']].forEach(function (p) {
@@ -358,7 +356,6 @@
   function projUi() {
     return '<div class="stack"><section class="card"><div class="card-b">' +
       opt('Tema', 'Escuro é o padrão; o claro serve para sala bem iluminada.', '<div class="seg"><button data-tema="dark" class="' + (S.tema === 'dark' ? 'on' : '') + '">Escuro</button><button data-tema="light" class="' + (S.tema === 'light' ? 'on' : '') + '">Claro</button></div>') +
-      opt('Dicas', 'Textos que explicam como usar cada tela. Também no botão do cabeçalho e na tecla ?.', sw('dicasSw', S.dicas)) +
       opt('Interface clássica', 'A tela anterior continua disponível por um tempo, com todas as funções.', '<button class="btn" data-legado="">Abrir a clássica</button>') +
       '</div></section></div>';
   }
@@ -372,7 +369,7 @@
     if (run) texto = '<b>' + esc(S.act.txt) + '</b>';
     else if (!S.ks) texto = '<b>Lendo as cenas…</b>';
     else if (S.hist.length) texto = '<b>' + esc(S.hist[0].t) + '</b> · ' + S.hist[0].s;
-    else texto = '<b>Pronto</b> · ' + ambs().length + ' ambientes · ' + totalCenas() + ' cenas no kit';
+    else texto = '<b>Pronto</b> · ' + ambs().length + ' conjuntos · ' + totalCenas() + ' cenas no kit';
     var tabs = [['pend', 'Pendências', np || null], ['exp', 'Exportação', S.fila.length || null], ['hist', 'Histórico', S.hist.length || null]];
     var corpo = { pend: logPend, exp: logExp, hist: logHist }[S.logTab](pend);
     return '<footer class="act"><div class="pg"><i style="width:' + (run ? S.act.pct : 0) + '%"></i></div>' +
@@ -385,15 +382,15 @@
         '<div class="act-list">' + corpo + '</div></div>' : '') + '</footer>';
   }
   function logPend(pend) {
-    if (!pend.length) return '<div class="lg">' + I('check', 'ok') + '<span>Nada faltando. Tudo pronto para exportar.</span><small></small></div>';
+    if (!pend.length) return '<div class="lg">' + I('check', 'ok') + '<span>Nada faltando.</span><small></small></div>';
     return pend.map(function (p, i) {
       var alvo = p.amb || p.go ? ' data-pend="' + i + '" tabindex="0" style="cursor:pointer"' : '';
-      return '<div class="lg"' + alvo + '>' + I(IC[p.k], p.k) + '<span><b>' + esc(p.t) + '</b>' + (p.d ? '<br><span class="hint">' + esc(p.d) + '</span>' : '') + '</span>' +
+      return '<div class="lg"' + alvo + '>' + I(IC[p.k], p.k) + '<span><b>' + esc(p.t) + '</b>' + '' + '</span>' +
         '<small>' + (p.sid ? 'ir para a cena' : (p.amb ? 'abrir' : (p.go === 'pasta' ? 'escolher' : (p.go === 'novo' ? 'criar' : '')))) + '</small></div>';
     }).join('');
   }
   function logExp() {
-    if (!S.fila.length) return '<div class="lg">' + I('info', 'info') + '<span>Nenhuma exportação nesta sessão. Exporte um ambiente ou o kit inteiro.</span><small></small></div>';
+    if (!S.fila.length) return '<div class="lg">' + I('info', 'info') + '<span>Nenhuma exportação nesta sessão.</span><small></small></div>';
     var rot = { espera: 'aguardando', vai: 'exportando…', ok: 'gravada', erro: 'falhou' };
     var ico = { espera: ['hist', 'info'], vai: ['export', 'info'], ok: ['check', 'ok'], erro: ['alert', 'err'] };
     return S.fila.map(function (x) {
@@ -466,7 +463,7 @@
       var criar = function () {
         if (feito) return; feito = true; S.novo = false;
         var nome = tira(ni.value);
-        if (nome) { S.pend = 'Ambiente criado: ' + nome; S.tab = 'cenas'; S.sb = false; acao({ acao: 'criar', nome: nome }); } else { renderAll(); }
+        if (nome) { S.pend = 'Conjunto criado: ' + nome; S.tab = 'cenas'; S.sb = false; acao({ acao: 'criar', nome: nome }); } else { renderAll(); }
       };
       ni.onkeydown = function (e) { if (e.key === 'Enter') criar(); if (e.key === 'Escape') { feito = true; S.novo = false; renderAll(); } };
       ni.onblur = criar;
@@ -474,7 +471,7 @@
     q('#delBtn', function () {
       var a = curAmb(); if (!a) return;
       if (!S.conf) { S.conf = true; renderAll(); setTimeout(function () { if (S.conf) { S.conf = false; renderAll(); } }, 4000); return; }
-      S.conf = false; S.pend = 'Ambiente excluído: ' + a.nome + ' (as cenas continuam no modelo)';
+      S.conf = false; S.pend = 'Conjunto excluído: ' + a.nome + ' (as cenas continuam no modelo)';
       acao({ acao: 'excluir', id: a.chave });
     });
     $$('[data-legado]').forEach(function (b) {
@@ -526,7 +523,7 @@
       var fim = function () {
         if (ok) return; ok = true; S.ren = false;
         var nome = tira(ri.value);
-        if (nome && nome !== antigo) { if (window.EVAX) window.EVAX.renomeou(antigo, nome); S.pend = 'Ambiente renomeado: ' + antigo + ' → ' + nome; acao({ acao: 'renomear', id: S.amb, nome: nome }); } else { renderAll(); }
+        if (nome && nome !== antigo) { if (window.EVAX) window.EVAX.renomeou(antigo, nome); S.pend = 'Conjunto renomeado: ' + antigo + ' → ' + nome; acao({ acao: 'renomear', id: S.amb, nome: nome }); } else { renderAll(); }
       };
       ri.onkeydown = function (e) { if (e.key === 'Enter') fim(); if (e.key === 'Escape') { ok = true; S.ren = false; renderAll(); } };
       ri.onblur = fim;
@@ -547,7 +544,6 @@
     if (S.tomada) return;   // com a ferramenta de tomada ativa, as teclas são dela
     var t = e.target;
     if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) { if (e.key === 'Escape') t.blur(); return; }
-    if (e.key === '?') { e.preventDefault(); setDicas(!S.dicas); return; }
     if (e.key === '/') { var f = $('#flt'); if (f) { e.preventDefault(); f.focus(); } return; }
     if (e.key === 'n' || e.key === 'N') { e.preventDefault(); abrirNovo(); return; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -581,7 +577,7 @@
     Object.keys(S.pick).forEach(function (s) { if (!vivas[s]) delete S.pick[s]; });
     if (S.pend) { log('ok', S.pend); S.pend = null; }
     else if (r && r.aviso) { log('ok', r.aviso); toast(r.aviso); }
-    else if (primeira) { log('info', todas().length + ' cenas no modelo · ' + ambs().length + ' ambientes'); }
+    else if (primeira) { log('info', todas().length + ' cenas no modelo · ' + ambs().length + ' conjuntos'); }
     renderAll();
   };
   window.kitErro = function (msg) { log('err', 'Erro: ' + msg); S.act = { run: false, txt: '', pct: 0 }; toast('Erro: ' + msg); renderAll(); };
