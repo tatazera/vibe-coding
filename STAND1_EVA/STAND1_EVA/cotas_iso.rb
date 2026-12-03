@@ -354,7 +354,8 @@ module STAND1
         cam = view.camera
         pos = posicoes_planta([pi[:min][0], pi[:min][1], pi[:z]], [pi[:max][0], pi[:max][1], pi[:z]], Planta.fator_desenho(cam, {}))
         ents = model.entities
-        [pos[:larg], pos[:prof]].each do |c|
+        cotas = sem_repetidas([pos[:larg], pos[:prof]], medidas_existentes(model), avisos, nome)
+        cotas.each do |c|
           a = Geom::Point3d.new(*c[:a]); b = Geom::Point3d.new(*c[:b])
           dim = ents.add_dimension_linear(a, b, Geom::Vector3d.new(*c[:off]))
           (dim.text = texto_cota(c[:valor])) rescue nil
@@ -408,6 +409,7 @@ module STAND1
             end
           end
         end
+        lista = sem_repetidas(lista, medidas_existentes(model), avisos, nome)
         lista.each do |c|
           a = Geom::Point3d.new(*c[:a]); b = Geom::Point3d.new(*c[:b])
           dim = ents.add_dimension_linear(a, b, Geom::Vector3d.new(*c[:off]))
@@ -416,6 +418,46 @@ module STAND1
           (dim.set_attribute(Planta::ATTR, 'cotas_iso', '1')) rescue nil
         end
         pos
+      end
+
+      # ── Cotas que já existem no modelo (feitas à mão) ────────────────────────
+      DUPLICADA_TOL_M = 0.02   # cota automática a menos de 2 cm de uma que já existe: não repete
+
+      # Comprimentos (polegadas) das cotas lineares VISÍVEIS do modelo, inclusive dentro de grupos.
+      def self.medidas_existentes(model)
+        out = []
+        varrer_cotas(model.entities, out, 0)
+        out
+      rescue
+        []
+      end
+
+      def self.varrer_cotas(ents, out, nivel)
+        return if nivel > 3
+        ents.each do |e|
+          next if (e.respond_to?(:hidden?) && e.hidden?) || (e.respond_to?(:visible?) && !e.visible?)
+          next if (e.respond_to?(:layer) && e.layer && !e.layer.visible?)
+          if e.is_a?(Sketchup::DimensionLinear)
+            next if (e.get_attribute(Planta::ATTR, 'cotas_iso') rescue nil)
+            a = e.start; b = e.end
+            a = a[1] if a.is_a?(Array); b = b[1] if b.is_a?(Array)
+            out << a.distance(b) if a && b
+          elsif e.is_a?(Sketchup::Group)
+            varrer_cotas(e.entities, out, nivel + 1)
+          elsif e.is_a?(Sketchup::ComponentInstance)
+            varrer_cotas(e.definition.entities, out, nivel + 1)
+          end
+        end
+      end
+
+      # Puro. Tira da lista as cotas automáticas que repetem uma medida já existente.
+      def self.sem_repetidas(lista, existentes, avisos = nil, nome = nil)
+        return lista if existentes.nil? || existentes.empty?
+        tol = DUPLICADA_TOL_M * M
+        mantidas = lista.reject { |c| existentes.any? { |l| (l - c[:valor]).abs <= tol } }
+        pulou = lista.size - mantidas.size
+        avisos << "#{nome}: #{pulou} cota(s) automática(s) não desenhada(s) por já existirem no modelo (as suas ficam)." if pulou > 0 && avisos
+        mantidas
       end
 
       NIVEL_JUNTA_M  = 0.03   # topos até 3 cm de diferença são o mesmo nível

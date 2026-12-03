@@ -171,12 +171,20 @@ module STAND1
           out_w, out_h = fit_resolution(s[:view], larg, s[:resolution][:height] || 2160)
 
           # ISO e planta: a câmera é reenquadrada no desenho só para gravar e volta depois.
-          gravar_em = lambda do |destino|
+          # ampliar: as cotas que o EVA desenha ficam FORA do quadro da cena; o quadro cresce um pouco antes de
+          # medir o desenho, senão as cotas saem cortadas na borda da imagem.
+          gravar_em = lambda do |destino, ampliar = false|
             w, h = out_w, out_h
             cam_cena = corte_auto?(s, s[:view]) ? clonar_camera(s[:view].camera) : nil
             begin
               if cam_cena
-                dims = (enquadrar(s[:view], larg, s[:corte_pct]) rescue nil)
+                ampliar_quadro(s[:view], QUADRO_COM_COTAS) if ampliar
+                dims = begin
+                  enquadrar(s[:view], larg, s[:corte_pct])
+                rescue => e
+                  s[:avisos] << "#{page.name}: corte automático falhou (#{e.message})."
+                  nil
+                end
                 if dims
                   w, h = dims
                 else
@@ -196,7 +204,7 @@ module STAND1
           # ISO com o liga/desliga das cotas: sai UMA imagem — com as cotas do estande (mesmo enquadramento) ou limpa.
           iso_cotada = s[:cotas_iso] && Planta.tipo_camera(s[:view].camera)[:tipo] == :iso
           gravar = if iso_cotada
-                     lambda { CotasIso.com_cotas(s[:model], s[:view], s[:avisos], page.name, s[:cotas_niveis]) { gravar_em.call(path) } }
+                     lambda { CotasIso.com_cotas(s[:model], s[:view], s[:avisos], page.name, s[:cotas_niveis]) { gravar_em.call(path, true) } }
                    else
                      lambda { gravar_em.call(path) }
                    end
@@ -207,7 +215,7 @@ module STAND1
             # com overlay, as cotas entram na operação dele (desfeita ao final); sem, abrem a sua
             tem_op = Planta.cfg_ativa?(s[:planta])
             planta_na_cena(s, page, lambda {
-              CotasIso.com_cotas_planta(s[:model], s[:view], s[:avisos], page.name, !tem_op) { gravar_em.call(caminho_cotas(path)) }
+              CotasIso.com_cotas_planta(s[:model], s[:view], s[:avisos], page.name, !tem_op) { gravar_em.call(caminho_cotas(path), true) }
             }, false)
             s[:exported] << "#{page.name} (cotas)"
           end
@@ -328,6 +336,7 @@ module STAND1
       # desenho anda (sentido das linhas da imagem) e quanto vale um px no modelo, sem
       # depender de convenção do SketchUp.
       CORTE_PCT = 3.0
+      QUADRO_COM_COTAS = 1.6    # quanto o quadro da cena cresce para caber as cotas que ficam fora dele
       SONDA_W   = 1200
 
       def self.corte_auto?(s, view)
@@ -382,6 +391,13 @@ module STAND1
         r0 ? { x0: x0, x1: x1, r0: r0, r1: r1, w: w, h: h } : nil
       rescue
         nil
+      end
+
+      # Aumenta o quadro (altura da câmera paralela) mantendo centro e proporção.
+      def self.ampliar_quadro(view, fator)
+        c = view.camera
+        return if c.perspective? || fator <= 1.0
+        deslocar_camera(view, 0.0, 0.0, c.height * fator, cam_aspecto(view))
       end
 
       # Desloca a câmera no plano da tela (unidades do modelo): du para a direita, dv para cima.
