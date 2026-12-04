@@ -54,3 +54,7 @@ test_dedup, test_corte3, test_cotas_planta (parciais 9 ok).
 
 `python3 STAND1_EVA/build.py --sem-manifesto` gera o `.rbz` sem mexer no `latest.json`;
 depois `git checkout -- STAND1_EVA` restaura o `.rbz` rastreado.
+
+## Próxima etapa
+
+Estudo das cotas (plantas detalhadas, vistas e ISOs): ver `ESTUDO_COTAS.md`.
