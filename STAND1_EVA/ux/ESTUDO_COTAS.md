@@ -67,3 +67,18 @@ nomes de cliente, medidas nem imagens dos projetos.
 Os `.skp` não são legíveis fora do SketchUp. `STAND1_EVA/tools/extrair_estrutura.rb` (Console Ruby do
 SketchUp) gera um `.json` de poucos KB com a hierarquia de grupos/componentes, tags, cenas e as cotas já
 existentes no modelo. Só leitura.
+
+## O que os modelos de referência mostraram (extração de estrutura, dados genéricos)
+
+- Todo o estande vem dentro de **um grupo-raiz** (mais um grupo na tag da ISO e, às vezes, um de apoio).
+  As peças reais ficam 1–2 níveis abaixo; em projeto grande a árvore chega a 5 níveis e milhares de nós
+  (mobiliário e acessórios repetidos, com muita geometria interna).
+- **Quase nada tem nome** (nomes automáticos "Agrupar#N", "Componente#N"); tags só `Layer0` e a da ISO.
+  Logo: classificar pela **forma** (caixa envolvente), não por nome nem tag.
+- Famílias por forma: piso/carpete (placa de ~2 mm, grande), parede/testeira (fina, alta), painel baixo,
+  pilar/ripa (seção pequena, alto, repetido), degrau/palco (baixo, largo), balcão/mobiliário.
+  Ripas e pilares repetidos (dezenas de cópias iguais) não devem receber cota individual.
+- Peças com **ângulo** e caixas rotacionadas existem: usar o contorno projetado, não só o min/max.
+- As cotas manuais existentes são poucas (6–10), todas **lineares de envelope** (largura, profundidade,
+  altura total); em planta, cadeias de vãos iguais. Ficam em `Layer0` ou na tag da ISO.
+- Os modelos estavam sem cenas salvas na extração; a prévia/teste deve criar a cena temporária.
