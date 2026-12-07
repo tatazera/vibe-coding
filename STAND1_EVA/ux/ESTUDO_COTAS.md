@@ -48,3 +48,22 @@ Discussão de 04/12/2026. Ainda não implementado; é a direção combinada para
 
 1. Nos projetos da montadora, cada elemento é um grupo/componente separado, ou é comum vir explodido?
 2. Dois ou três `.skp` reais + uma prancha de detalhamento considerada "certa" pela montadora.
+
+## Padrão das plantas cotadas da referência (observado em apresentação de projeto real)
+
+- Cadeias de cota nos **quatro lados**, em níveis (o total no nível mais afastado).
+- **Dois envelopes:** o piso/carpete e a estrutura, cada um com o seu total.
+- As parciais seguem as **bordas das peças** (paredes, degraus, carpetes de cor diferente, balcão) e não
+  fecham obrigatoriamente no total: trechos sem interesse ficam sem cota.
+- Há **cotas internas** medindo elementos dentro da planta, com linhas de chamada atravessando a imagem.
+- Mesas, cadeiras e plantas não recebem cota.
+- A maioria das plantas da apresentação sai sem cota; as ISOs levam cota de envelope + legendas.
+
+Obs.: os arquivos e imagens de referência são confidenciais; este repositório é público. Não gravar aqui
+nomes de cliente, medidas nem imagens dos projetos.
+
+## Como mandar os projetos de referência
+
+Os `.skp` não são legíveis fora do SketchUp. `STAND1_EVA/tools/extrair_estrutura.rb` (Console Ruby do
+SketchUp) gera um `.json` de poucos KB com a hierarquia de grupos/componentes, tags, cenas e as cotas já
+existentes no modelo. Só leitura.
