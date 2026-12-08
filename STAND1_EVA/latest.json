@@ -1,8 +1,12 @@
 {
-    "versao": "2.9.0",
-    "rbz": "https://raw.githubusercontent.com/tatazera/vibe-coding/main/STAND1_EVA/STAND1_EVA_v2.9.0.rbz",
-    "notas": "Cotas reescritas: leitura por cena, planta/vista/ISO cotadas por um motor único, cota de altura na ISO e peças elevadas cotadas à parte. Uma imagem por cena, em proporção padrão e centralizada. Render agora fica na aba Projeto; interface com abas em caixa alta.",
+    "versao": "2.9.1",
+    "rbz": "https://raw.githubusercontent.com/tatazera/vibe-coding/main/STAND1_EVA/STAND1_EVA_v2.9.1.rbz",
+    "notas": "Mapa de Artes: nome de cada ambiente em destaque, sem Nomes rápidos no rodapé e dicas nos interruptores. ISO: cotas parciais de altura ligadas por padrão.",
     "historico": [
+        {
+            "versao": "2.9.1",
+            "notas": "Mapa de Artes: faixa de destaque para o nome de cada ambiente; botão Nomes rápidos removido do rodapé; dicas nos interruptores Cena 16:9, Destacar alterações e Etiquetas. ISO: cotas parciais de altura (níveis) ligadas por padrão."
+        },
         {
             "versao": "2.9.0",
             "notas": "Cotas: leitura única por cena (só o que está no quadro), classificação das peças pela forma, cadeias de parciais e total, sem duplicar cotas manuais. Exportação: uma imagem por cena (cotada ou limpa conforme o Detalhamento), enquadrada pelo desenho da cena salva e entregue em proporção padrão (16:9, 3:2, 4:3, 1:1...) centralizada. ISO: cota de altura fora da silhueta; peças acima das paredes ganham cota própria. Interface: Render na aba Projeto, abas em caixa alta, cenas do conjunto em destaque."
