@@ -303,96 +303,28 @@ module STAND1
         }
       end
 
-      def self.texto_cota(polegadas)
-        format('%.2f m', polegadas / M).tr('.', ',')
-      end
-
-      # ── Planta cotada: como a ISO de referência ─────────────────────────────────
+      # ── Planta e vista cotadas (motor único: cotas_motor.rb) ─────────────────────
       #
-      # Em dois lados do piso (o de baixo e o da esquerda da imagem):
-      #   • linha de FORA: a medida total do piso, no mesmo afastamento da ISO;
-      #   • linha de DENTRO (metade do afastamento, como os níveis da ISO): a cadeia de parciais
-      #     pelas arestas das peças (paredes, balcão, arquibancada, pórtico…), que mostra onde
-      #     cada espaço começa e termina.
-      PARCIAL_PECA_LADO_M = 0.8    # peça com lado menor que isso não guia cota (cadeira, frigobar)
-      PARCIAL_PECA_ALT_M  = 0.9    # nem peça mais baixa que isso (mesa, piso, tapete)
-      PARCIAL_JUNTA_M     = 0.10   # arestas a menos de 10 cm viram uma só (e da borda do piso, somem)
-      PARCIAL_MAX         = 6      # no máximo 6 divisões por lado (a planta não vira tabela)
-      PECA_CONJUNTO       = 0.8    # peça que cobre 80% do piso nos dois sentidos é um conjunto: abre
+      # Planta (topo reto) e vista frontal/lateral (câmera horizontal) usam o mesmo plano: as peças
+      # do quadro são projetadas na tela, classificadas pela forma e viram cadeias em escada
+      # (parciais, total do piso e, se passar do piso, total da estrutura) embaixo e à esquerda.
+      CM = CotasMotor
 
-      # Puro. a, b: início e fim do lado. cortes: [[posição, peso]] (peso = tamanho da peça).
-      # Devolve as posições intermediárias, em ordem, já juntadas e limitadas.
-      def self.divisoes(a, b, cortes)
-        junta = PARCIAL_JUNTA_M * M
-        lo, hi = [a, b].min, [a, b].max
-        dentro = cortes.select { |x, _w| x > lo + junta && x < hi - junta }
-        escolhidas = []
-        dentro.sort_by { |_x, w| -w }.each do |x, _w|
-          next if escolhidas.any? { |y| (y - x).abs < junta }
-          escolhidas << x
-          break if escolhidas.size >= PARCIAL_MAX
-        end
-        escolhidas.sort
+      def self.texto_cota(polegadas)
+        CM.texto(polegadas)
       end
 
-      # Puro (testável sem o SketchUp). mn, mx: cantos do piso [x, y, z] em polegadas.
-      # pecas: [{ xmin:, xmax:, ymin:, ymax: }] das peças que guiam as parciais.
-      # uv: lambda [x, y, z] -> [u, v] na tela (padrão: planta com o norte para cima).
-      def self.posicoes_planta(mn, mx, _fator = 1.0, pecas = [], uv = nil)
-        uv ||= ->(q) { [q[0], q[1]] }
-        dx  = (mx[0] - mn[0]).abs
-        dy  = (mx[1] - mn[1]).abs
-        off = [[[dx, dy].max / M * OFFSET_FRACAO, OFFSET_MIN_M].max, OFFSET_MAX_M].min * M
-        z   = mx[2]
-        cx = (mn[0] + mx[0]) / 2.0; cy = (mn[1] + mx[1]) / 2.0
-        # lados do piso: o de baixo da imagem leva a medida em x ou em y, conforme a câmera
-        lados = [
-          { eixo: 0, fixo: mn[1], sinal: -1.0, meio: [cx, mn[1], z] }, { eixo: 0, fixo: mx[1], sinal: 1.0, meio: [cx, mx[1], z] },
-          { eixo: 1, fixo: mn[0], sinal: -1.0, meio: [mn[0], cy, z] }, { eixo: 1, fixo: mx[0], sinal: 1.0, meio: [mx[0], cy, z] }
-        ]
-        baixo = lados.min_by { |l| uv.call(l[:meio])[1] }
-        esq   = lados.reject { |l| l[:eixo] == baixo[:eixo] }.min_by { |l| uv.call(l[:meio])[0] }
-
-        cota = lambda do |lado, p0, p1, dist|
-          if lado[:eixo] == 0
-            { a: [p0, lado[:fixo], z], b: [p1, lado[:fixo], z], off: [0.0, lado[:sinal] * dist, 0.0], valor: (p1 - p0).abs }
-          else
-            { a: [lado[:fixo], p0, z], b: [lado[:fixo], p1, z], off: [lado[:sinal] * dist, 0.0, 0.0], valor: (p1 - p0).abs }
-          end
-        end
-        res = { parciais: [] }
-        [[:larg, baixo], [:prof, esq]].each do |chave, lado|
-          e = lado[:eixo]
-          a = mn[e]; b = mx[e]
-          res[chave] = cota.call(lado, a, b, off)
-          k0, k1 = e == 0 ? %i[xmin xmax] : %i[ymin ymax]
-          cortes = []
-          pecas.each do |pc|
-            w = (pc[:xmax] - pc[:xmin]) * (pc[:ymax] - pc[:ymin])
-            cortes << [pc[k0], w] << [pc[k1], w]
-          end
-          ds = divisoes(a, b, cortes)
-          next if ds.empty?
-          ([a] + ds + [b]).each_cons(2) { |p0, p1| res[:parciais] << cota.call(lado, p0, p1, off * 0.5) }
-        end
-        res[:area] = { centro: [cx, cy, z], m2: (dx / M) * (dy / M) }
-        res
-      end
-
-      def self.texto_area(m2)
-        format('%.2f m²', m2).tr('.', ',')
-      end
-
-      # Desenha as cotas e a área na planta, deixa o bloco gravar e desfaz tudo.
+      # Desenha as cotas (e a área, na planta), deixa o bloco gravar e desfaz tudo.
       # op: false quando já há uma operação aberta (overlay da planta), que desfaz tudo ao final.
-      def self.com_cotas_planta(model, view, avisos, nome, op = true)
-        model.start_operation('EVA cotas planta', true) if op
+      # tipo: :planta ou :vista (Planta.tipo_camera).
+      def self.com_cotas_2d(model, view, avisos, nome, tipo, op = true)
+        model.start_operation('EVA cotas', true) if op
         cor_antes = aplicar_cor(model)
         begin
           begin
-            construir_planta(model, view, avisos, nome)
+            construir_2d(model, view, avisos, nome, tipo)
           rescue => e
-            avisos << "#{nome}: falha nas cotas da planta (#{e.message})."
+            avisos << "#{nome}: falha nas cotas (#{e.message})."
           end
           yield
         ensure
@@ -401,54 +333,77 @@ module STAND1
         end
       end
 
-      def self.construir_planta(model, view, avisos, nome)
+      def self.construir_2d(model, view, avisos, nome, tipo)
+        cam  = view.camera
+        area = Planta.area_visivel(cam, view)
+        return nil unless area
+        fr = Planta.frame(cam)
         pi = piso(model, view, avisos, nome)
         unless pi
-          avisos << "#{nome}: cotas da planta ignoradas (piso do estande não encontrado no quadro da cena)."
+          avisos << "#{nome}: cotas ignoradas (piso do estande não encontrado no quadro da cena)."
           return nil
         end
-        cam = view.camera
-        fr  = Planta.frame(cam)
-        pecas = pecas_planta(model, view, pi)
-        pos = posicoes_planta([pi[:min][0], pi[:min][1], pi[:z]], [pi[:max][0], pi[:max][1], pi[:z]], 1.0, pecas,
-                              ->(q) { Planta.proj(Geom::Point3d.new(*q), fr) })
-        ents = model.entities
-        existentes = medidas_existentes(model)
-        # a total sempre sai (é a medida do piso); só as parciais respeitam as cotas feitas à mão
-        cotas = sem_repetidas([pos[:larg], pos[:prof]], existentes, avisos, nome) + sem_repetidas(pos[:parciais], existentes)
-        cotas.each do |c|
+        proj = ->(q) { Planta.proj(Geom::Point3d.new(*q), fr) }
+        us = []; vs = []
+        [[pi[:min][0], pi[:min][1]], [pi[:max][0], pi[:min][1]], [pi[:max][0], pi[:max][1]], [pi[:min][0], pi[:max][1]]].each do |x, y|
+          u, v = proj.call([x, y, pi[:z]]); us << u; vs << v
+        end
+        piso2 = { umin: us.min, umax: us.max, vmin: vs.min, vmax: vs.max }
+        pecas = pecas_2d(model, view, area, fr, piso2, tipo)
+        base = piso2
+        if tipo == :vista
+          # larguras: do piso ao que passa dele; alturas: do chão ao topo das peças que guiam
+          g = pecas.select { |q| CM.guia?(q) }
+          base = CM.envelope(piso2, g)
+          base[:vmin] = piso2[:vmin]
+          base[:vmax] = [g.map { |q| q[:vmax] }.max || piso2[:vmax], piso2[:vmax]].max
+        end
+        plano = CM.planejar(base, pecas)
+        lado  = [plano[:env][:umax] - plano[:env][:umin], plano[:env][:vmax] - plano[:env][:vmin]].max
+        step  = [[lado / M * OFFSET_FRACAO, OFFSET_MIN_M].max, OFFSET_MAX_M].min * M * 0.5
+        ref   = [(pi[:min][0] + pi[:max][0]) / 2.0, (pi[:min][1] + pi[:max][1]) / 2.0, pi[:z]]
+        uref, vref = proj.call(ref)
+        lista = CM.para_3d(plano[:cotas], plano[:env], ref, uref, vref,
+                           [fr[:rx], fr[:ry], fr[:rz]], [fr[:ux], fr[:uy], fr[:uz]], step)
+        lista = sem_duplicadas(model, lista, avisos, nome, proj,
+                               { min: [plano[:env][:umin], plano[:env][:vmin]], max: [plano[:env][:umax], plano[:env][:vmax]] })
+        desenhar(model.entities, lista)
+        if tipo == :planta
+          ents = model.entities
+          txt = ents.add_text("ÁREA #{CM.texto_area(plano[:area_m2])}", Geom::Point3d.new(*ref))
+          (txt.leader_type = Sketchup::Text::LEADER_NONE) rescue nil
+          (txt.height = [0.25 * M, cam.height * 0.035].max) rescue nil
+          (txt.set_attribute(Planta::ATTR, 'cotas_iso', '1')) rescue nil
+        end
+        plano
+      end
+
+      def self.desenhar(ents, lista)
+        lista.each do |c|
           a = Geom::Point3d.new(*c[:a]); b = Geom::Point3d.new(*c[:b])
           dim = ents.add_dimension_linear(a, b, Geom::Vector3d.new(*c[:off]))
           (dim.text = texto_cota(c[:valor])) rescue nil
           estilo(dim)
           (dim.set_attribute(Planta::ATTR, 'cotas_iso', '1')) rescue nil
         end
-        ar = pos[:area]
-        txt = ents.add_text("ÁREA #{texto_area(ar[:m2])}", Geom::Point3d.new(*ar[:centro]))
-        (txt.leader_type = Sketchup::Text::LEADER_NONE) rescue nil
-        (txt.height = [0.25 * M, cam.height * 0.035].max) rescue nil
-        (txt.set_attribute(Planta::ATTR, 'cotas_iso', '1')) rescue nil
-        pos
       end
 
-      # Peças que guiam as parciais da planta: grupos e componentes no quadro, sobre o piso,
-      # com altura e tamanho de peça de estande (parede, balcão, arquibancada, pórtico).
-      def self.pecas_planta(model, view, pi)
-        cam  = view.camera
-        area = Planta.area_visivel(cam, view)
-        return [] unless area
-        fr     = Planta.frame(cam)
+      # Peças do quadro projetadas na tela e classificadas pela forma (ver CotasMotor.classe).
+      # piso2: retângulo do piso na tela. Na planta só entram peças sobre o piso.
+      def self.pecas_2d(model, view, area, fr, piso2, tipo)
         estado = Planta.novo_estado
         out    = []
-        varrer_pecas(model.entities, Geom::Transformation.new, fr, area, estado, pi, out)
+        varrer_2d(model.entities, Geom::Transformation.new, fr, area, estado, piso2, tipo, out)
         out
       rescue
         []
       end
 
-      def self.varrer_pecas(ents, tr, fr, area, estado, pi, out)
-        pw = pi[:max][0] - pi[:min][0]
-        ph = pi[:max][1] - pi[:min][1]
+      PECA_CONJUNTO = 0.8    # peça que cobre 80% do piso na largura (e na profundidade, na planta) é um conjunto: abre
+
+      def self.varrer_2d(ents, tr, fr, area, estado, piso2, tipo, out)
+        pw = piso2[:umax] - piso2[:umin]
+        ph = piso2[:vmax] - piso2[:vmin]
         ents.each do |e|
           next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
           return if Planta.livre_estourou?(estado)
@@ -461,17 +416,34 @@ module STAND1
           next if bb.empty?
           pts = (0..7).map { |i| bb.corner(i).transform(etr) }
           next if Planta.fora_do_quadro?(pts, fr, area)
-          xs = pts.map(&:x); ys = pts.map(&:y); zs = pts.map(&:z)
-          # fora do piso
-          next if xs.max < pi[:min][0] || xs.min > pi[:max][0] || ys.max < pi[:min][1] || ys.min > pi[:max][1]
-          lx = xs.max - xs.min; ly = ys.max - ys.min
-          if lx >= PECA_CONJUNTO * pw && ly >= PECA_CONJUNTO * ph
+          us = []; vs = []
+          pts.each { |q| u, v = Planta.proj(q, fr); us << u; vs << v }
+          # fora do piso (planta: nos dois sentidos; vista: na largura)
+          next if us.max < piso2[:umin] || us.min > piso2[:umax]
+          next if tipo == :planta && (vs.max < piso2[:vmin] || vs.min > piso2[:vmax])
+          c0 = bb.corner(0).transform(etr)
+          eixos = [1, 2, 4].map { |i| q = bb.corner(i).transform(etr); [q.x - c0.x, q.y - c0.y, q.z - c0.z] }
+          l, s2, h = dimensoes(eixos)
+          cl = CM.classe(l, s2, h)
+          conjunto = (us.max - us.min) >= PECA_CONJUNTO * pw && (tipo == :vista || (vs.max - vs.min) >= PECA_CONJUNTO * ph)
+          if conjunto && cl == :estrutura
             filhos = e.is_a?(Sketchup::Group) ? e.entities : defn.entities
-            varrer_pecas(filhos, etr, fr, area, estado, pi, out)        # conjunto (o estande inteiro): abre
-          elsif (zs.max - zs.min) >= PARCIAL_PECA_ALT_M * M && [lx, ly].max >= PARCIAL_PECA_LADO_M * M
-            out << { xmin: xs.min, xmax: xs.max, ymin: ys.min, ymax: ys.max }
+            varrer_2d(filhos, etr, fr, area, estado, piso2, tipo, out)        # o estande inteiro: abre
+          else
+            out << { classe: cl, umin: us.min, umax: us.max, vmin: vs.min, vmax: vs.max, l: l, s: s2, h: h }
           end
         end
+      end
+
+      # eixos: 3 arestas da caixa no mundo. Devolve [maior lado horizontal, menor lado horizontal, altura].
+      def self.dimensoes(eixos)
+        info = eixos.map do |v|
+          len = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+          [len, len < 1e-9 ? 0.0 : v[2].abs / len]
+        end
+        vert = info.max_by { |_len, cos| cos }
+        horiz = info.reject { |i| i.equal?(vert) }.map(&:first).sort
+        [horiz[1] || 0.0, horiz[0] || 0.0, vert[0]]
       end
 
       # ── Desenho ───────────────────────────────────────────────────────────────
@@ -513,30 +485,26 @@ module STAND1
             end
           end
         end
-        lista = sem_repetidas(lista, medidas_existentes(model), avisos, nome)
-        lista.each do |c|
-          a = Geom::Point3d.new(*c[:a]); b = Geom::Point3d.new(*c[:b])
-          dim = ents.add_dimension_linear(a, b, Geom::Vector3d.new(*c[:off]))
-          (dim.text = texto_cota(c[:valor])) rescue nil
-          estilo(dim)
-          (dim.set_attribute(Planta::ATTR, 'cotas_iso', '1')) rescue nil
-        end
+        lista = sem_duplicadas(model, lista, avisos, nome, nil,
+                               { min: [mn.x, mn.y, [mn.z, alt_z ? alt_z[0] : mn.z].min], max: [mx.x, mx.y, [mx.z, alt_z ? alt_z[1] : mx.z].max] })
+        desenhar(ents, lista)
         pos
       end
 
       # ── Cotas que já existem no modelo (feitas à mão) ────────────────────────
-      DUPLICADA_TOL_M = 0.02   # cota automática a menos de 2 cm de uma que já existe: não repete
+      # Comparação por POSIÇÃO (não só pelo valor): a automática some quando uma manual mede o
+      # mesmo trecho (mesmas pontas, ou mesmo comprimento sobre uma aresta do envelope).
 
-      # Comprimentos (polegadas) das cotas lineares VISÍVEIS do modelo, inclusive dentro de grupos.
-      def self.medidas_existentes(model)
+      # [[a, b]] (pontos [x, y, z] em polegadas, no mundo) das cotas lineares VISÍVEIS, inclusive em grupos.
+      def self.cotas_manuais(model)
         out = []
-        varrer_cotas(model.entities, out, 0)
+        varrer_manuais(model.entities, Geom::Transformation.new, out, 0)
         out
       rescue
         []
       end
 
-      def self.varrer_cotas(ents, out, nivel)
+      def self.varrer_manuais(ents, tr, out, nivel)
         return if nivel > 3
         ents.each do |e|
           next if (e.respond_to?(:hidden?) && e.hidden?) || (e.respond_to?(:visible?) && !e.visible?)
@@ -545,23 +513,25 @@ module STAND1
             next if (e.get_attribute(Planta::ATTR, 'cotas_iso') rescue nil)
             a = e.start; b = e.end
             a = a[1] if a.is_a?(Array); b = b[1] if b.is_a?(Array)
-            out << a.distance(b) if a && b
+            out << [a.transform(tr).to_a, b.transform(tr).to_a] if a && b
           elsif e.is_a?(Sketchup::Group)
-            varrer_cotas(e.entities, out, nivel + 1)
+            varrer_manuais(e.entities, tr * e.transformation, out, nivel + 1)
           elsif e.is_a?(Sketchup::ComponentInstance)
-            varrer_cotas(e.definition.entities, out, nivel + 1)
+            varrer_manuais(e.definition.entities, tr * e.transformation, out, nivel + 1)
           end
         end
       end
 
-      # Puro. Tira da lista as cotas automáticas que repetem uma medida já existente.
-      def self.sem_repetidas(lista, existentes, avisos = nil, nome = nil)
-        return lista if existentes.nil? || existentes.empty?
-        tol = DUPLICADA_TOL_M * M
-        mantidas = lista.reject { |c| existentes.any? { |l| (l - c[:valor]).abs <= tol } }
-        pulou = lista.size - mantidas.size
-        avisos << "#{nome}: #{pulou} cota(s) automática(s) não desenhada(s) por já existirem no modelo (as suas ficam)." if pulou > 0 && avisos
-        mantidas
+      # lista: cotas automáticas { a:, b:, ... } em 3D. proj: lambda 3D -> coordenadas de comparação
+      # (a tela, nas vistas paralelas; nil = 3D, na ISO). env: { min:, max: } no mesmo espaço.
+      def self.sem_duplicadas(model, lista, avisos, nome, proj, env)
+        ex = cotas_manuais(model)
+        return lista if ex.empty?
+        ex = ex.map { |a, b| [proj.call(a), proj.call(b)] } if proj
+        pares = lista.map { |c| { a: proj ? proj.call(c[:a]) : c[:a], b: proj ? proj.call(c[:b]) : c[:b], c: c } }
+        manter, pular = CM.sem_duplicadas(pares, ex, env)
+        avisos << "#{nome}: #{pular.size} cota(s) automática(s) não desenhada(s) por já existirem no modelo (as suas ficam)." unless pular.empty?
+        manter.map { |x| x[:c] }
       end
 
       NIVEL_JUNTA_M  = 0.03   # topos até 3 cm de diferença são o mesmo nível

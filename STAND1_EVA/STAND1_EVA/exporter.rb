@@ -212,12 +212,13 @@ module STAND1
                    end
           planta_na_cena(s, page, gravar)
           s[:exported] << page.name
-          # Planta: além da limpa, a versão cotada (largura, profundidade e área do piso)
-          if detalhar && s[:cotas_planta] && Planta.tipo_camera(s[:view].camera)[:tipo] == :planta
-            # com overlay, as cotas entram na operação dele (desfeita ao final); sem, abrem a sua
-            tem_op = Planta.cfg_ativa?(s[:planta])
+          # Planta e vista frontal/lateral: além da limpa, a versão cotada (cadeias em escada, área na planta)
+          tipo_cota = Planta.tipo_camera(s[:view].camera)[:tipo]
+          if detalhar && s[:cotas_planta] && [:planta, :vista].include?(tipo_cota)
+            # com overlay (só na planta), as cotas entram na operação dele (desfeita ao final); sem, abrem a sua
+            tem_op = tipo_cota == :planta && Planta.cfg_ativa?(s[:planta])
             planta_na_cena(s, page, lambda {
-              CotasIso.com_cotas_planta(s[:model], s[:view], s[:avisos], page.name, !tem_op) { gravar_em.call(caminho_cotas(path), true) }
+              CotasIso.com_cotas_2d(s[:model], s[:view], s[:avisos], page.name, tipo_cota, !tem_op) { gravar_em.call(caminho_cotas(path), true) }
             }, false)
             s[:exported] << "#{page.name} (cotas)"
           end

@@ -82,3 +82,16 @@ existentes no modelo. Só leitura.
 - As cotas manuais existentes são poucas (6–10), todas **lineares de envelope** (largura, profundidade,
   altura total); em planta, cadeias de vãos iguais. Ficam em `Layer0` ou na tag da ISO.
 - Os modelos estavam sem cenas salvas na extração; a prévia/teste deve criar a cena temporária.
+
+## Estado da fase 1 (implementada na branch de trabalho, ainda não testada no SketchUp real)
+
+- `cotas_motor.rb` (novo, só matemática): classifica a peça pela forma (piso, parede, painel, pilar,
+  palco, balcão, mobiliário, estrutura), ignora séries repetidas, monta as cadeias em escada
+  (nível 1 parciais, nível 2 total do piso, nível 3 total da estrutura quando passa do piso) e
+  compara cotas manuais por POSIÇÃO.
+- `cotas_iso.rb`: planta e vista frontal/lateral usam o mesmo motor (`com_cotas_2d`); a ISO usa a
+  comparação por posição. As cotas continuam nativas e temporárias (operação desfeita), então herdam
+  fonte e tamanho do SketchUp de cada usuário.
+- `exporter.rb`: a vista paralela horizontal também sai com a versão " - cotas".
+- Fica para as fases 2 e 3: prévia em Overlay, diagnóstico das cotas manuais, "Sempre/Nunca cotar" por
+  peça, cadeias nos lados de cima e direita, carpetes de cor diferente como guia, amarração interna.
