@@ -116,3 +116,11 @@ segurança para modelo pesado. Planta, vista, ISO e a futura prévia (fase 2) co
 - **Texto atropelando as linhas:** o passo entre níveis tem mínimo de 2,8% da altura do quadro (o texto da
   cota tem tamanho fixo na imagem).
 - **Margens do corte:** o Registro agora diz as quatro margens medidas quando saem do alvo.
+
+## Velocidade do export
+
+- O custo maior não é ler o modelo, é o corte automático: cada medição é uma imagem inteira. A medição
+  na resolução final passou a ser sem antialias e com no máximo 2 rodadas (`REFINOS`).
+- A planta deixou de gerar duas imagens (limpa e cotada): uma só, uma medição só.
+- Leitura de peças e de cotas manuais usam `grep` por tipo (não passam faces e arestas pelo Ruby) e
+  cada definição de componente é lida uma vez.

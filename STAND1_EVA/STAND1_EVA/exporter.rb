@@ -331,6 +331,7 @@ module STAND1
       CORTE_PCT = 3.0
       QUADRO_COM_COTAS = 1.6    # quanto o quadro da cena cresce para caber as cotas que ficam fora dele
       SONDA_W   = 1200
+      REFINOS   = 2             # rodadas de medição na resolução final (cada uma é uma imagem inteira)
 
       def self.corte_auto?(s, view, com_cotas = false)
         return false unless s[:corte]
@@ -473,7 +474,7 @@ module STAND1
       # cx, cy: deslocamento já aplicado ao centro; qu, qv: meio quadro original (u, v).
       def self.refinar(view, larg, pct, de_cima, asp, cx, cy, qu, qv)
         alvo = pct / 100.0
-        3.times do
+        REFINOS.times do
           cam_h = view.camera.height
           w, h  = dims_finais(larg, asp)
           # Mede no quadro exato (texto e pontos de cota têm tamanho fixo em px: uma medida
@@ -483,7 +484,7 @@ module STAND1
           c = nil
           2.times do
             deslocar_camera(view, 0.0, 0.0, cam_h * pad, asp)
-            c = sondar(view, w, h, true)
+            c = sondar(view, w, h, false)       # sem antialias: a borda varia 1 px e a medição fica bem mais rápida
             deslocar_camera(view, 0.0, 0.0, cam_h, asp)
             break unless c
             break unless c[:x0] <= 0 || c[:x1] >= w - 1 || c[:r0] <= 0 || c[:r1] >= h - 1

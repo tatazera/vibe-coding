@@ -36,12 +36,12 @@ module STAND1
       def self.varrer(ents, tr, fr, area, estado, pai, nos, fora)
         aw = area[:umax] - area[:umin]
         ah = area[:vmax] - area[:vmin]
-        ents.each do |e|
-          if e.is_a?(Sketchup::DimensionLinear) || e.is_a?(Sketchup::Text)
-            fora << e if fora && fora_estrito?(pontos_de(e, tr), fr, area)      # cota/texto de outro ambiente
-            next
+        if fora       # cota/texto de outro ambiente: só vale olhar quando vai ocultar
+          (ents.grep(Sketchup::DimensionLinear) + ents.grep(Sketchup::Text)).each do |e|
+            fora << e if fora_estrito?(pontos_de(e, tr), fr, area)
           end
-          next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
+        end
+        (ents.grep(Sketchup::Group) + ents.grep(Sketchup::ComponentInstance)).each do |e|
           return if Planta.livre_estourou?(estado)
           next unless Planta.visivel?(e)
           next if Planta.ignorada?(e)

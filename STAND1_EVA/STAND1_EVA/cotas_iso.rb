@@ -381,29 +381,41 @@ module STAND1
       # mesmo trecho (mesmas pontas, ou mesmo comprimento sobre uma aresta do envelope).
 
       # [[a, b]] (pontos [x, y, z] em polegadas, no mundo) das cotas lineares VISÍVEIS, inclusive em grupos.
+      # Barato: separa por tipo (grep) em vez de passar cada face e aresta pelo Ruby, e olha cada
+      # definição de componente uma vez só (50 cadeiras iguais são uma leitura, não cinquenta).
+      MANUAIS_NIVEL = 3
+
       def self.cotas_manuais(model)
         out = []
-        varrer_manuais(model.entities, Geom::Transformation.new, out, 0)
+        varrer_manuais(model.entities, Geom::Transformation.new, out, 0, {})
         out
       rescue
         []
       end
 
-      def self.varrer_manuais(ents, tr, out, nivel)
-        return if nivel > 3
-        ents.each do |e|
-          next if (e.respond_to?(:hidden?) && e.hidden?) || (e.respond_to?(:visible?) && !e.visible?)
-          next if (e.respond_to?(:layer) && e.layer && !e.layer.visible?)
-          if e.is_a?(Sketchup::DimensionLinear)
-            next if (e.get_attribute(Planta::ATTR, 'cotas_iso') rescue nil)
-            a = e.start; b = e.end
-            a = a[1] if a.is_a?(Array); b = b[1] if b.is_a?(Array)
-            out << [a.transform(tr).to_a, b.transform(tr).to_a] if a && b
-          elsif e.is_a?(Sketchup::Group)
-            varrer_manuais(e.entities, tr * e.transformation, out, nivel + 1)
-          elsif e.is_a?(Sketchup::ComponentInstance)
-            varrer_manuais(e.definition.entities, tr * e.transformation, out, nivel + 1)
-          end
+      def self.oculta?(e)
+        (e.respond_to?(:hidden?) && e.hidden?) || (e.respond_to?(:visible?) && !e.visible?) ||
+          (e.respond_to?(:layer) && e.layer && !e.layer.visible?)
+      end
+
+      def self.varrer_manuais(ents, tr, out, nivel, vistos)
+        return if nivel > MANUAIS_NIVEL
+        ents.grep(Sketchup::DimensionLinear).each do |e|
+          next if oculta?(e)
+          next if (e.get_attribute(Planta::ATTR, 'cotas_iso') rescue nil)
+          a = e.start; b = e.end
+          a = a[1] if a.is_a?(Array); b = b[1] if b.is_a?(Array)
+          out << [a.transform(tr).to_a, b.transform(tr).to_a] if a && b
+        end
+        ents.grep(Sketchup::Group).each do |g|
+          varrer_manuais(g.entities, tr * g.transformation, out, nivel + 1, vistos) unless oculta?(g)
+        end
+        ents.grep(Sketchup::ComponentInstance).each do |c|
+          next if oculta?(c)
+          d = c.definition
+          next if vistos[d]
+          vistos[d] = true
+          varrer_manuais(d.entities, tr * c.transformation, out, nivel + 1, vistos)
         end
       end
 
