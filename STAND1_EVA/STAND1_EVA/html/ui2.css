@@ -371,3 +371,11 @@ h1 { text-transform:uppercase; letter-spacing:.02em; }
 
 #preBtn.on { background:var(--s4); color:var(--fg); }
 .acts #preBtn { width:36px; height:36px; }
+
+/* abas do Projeto em caixa alta */
+.tabs.up .tab { text-transform:uppercase; font-size:12.5px; letter-spacing:.06em; }
+/* cenas já no conjunto: cartão em destaque (as de "Adicionar cenas" ficam neutras) */
+.card.no-conj { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent-soft) inset; background:linear-gradient(var(--accent-soft), var(--accent-soft)), var(--s2); }
+.card.no-conj .row { position:relative; }
+.card.no-conj .row::before { content:''; position:absolute; left:0; top:8px; bottom:8px; width:3px; border-radius:2px; background:var(--grad); }
+.card.no-conj .card-h { justify-content:space-between; }

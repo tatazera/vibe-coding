@@ -84,7 +84,7 @@
       (S.ia ? opt('Linhas das arestas', 'Finas mantêm as arestas (separam planos de mesma cor). Sem linhas esconde todas.', sel('pre-linhas', [['finas', 'Finas (recomendado)'], ['sem', 'Sem linhas']], S.linhas)) : '') +
       opt('Fundo', 'Cor do fundo das imagens.', seg('pre-fundo', [['white', 'Branco'], ['black', 'Preto'], ['transparent', 'Transparente']], S.fundo)) +
       opt('Largura das imagens', 'A altura segue a proporção do que a cena enquadra.', sel('pre-larg', [[3840, '3840 px (4K)'], [2560, '2560 px (2K)'], [1920, '1920 px (FHD)'], [1280, '1280 px (HD)']], S.larg)) +
-      opt('Corte automático', 'Corta ISO e planta no desenho, com a mesma margem nos quatro lados. Vistas e renders saem como a cena está.',
+      opt('Corte automático', 'Corta planta, vista e ISO no desenho e entrega em proporção padrão (16:9, 3:2, 4:3…), com o desenho centralizado. Renders saem como a cena está.',
         '<div style="display:flex;gap:10px;align-items:center"><span class="hint">margem</span><input type="number" class="inp sm" data-xi="pre-pct" min="0" max="20" step="0.5" value="' + esc(S.cortePct) + '" style="width:64px"' + (S.corte ? '' : ' disabled') + '><span class="hint">%</span>' + sw('preCorte', S.corte) + '</div>') +
       '</div></section>' +
       '<section class="card"><div class="card-h"><h3>Detalhamento</h3></div><div class="card-b">' +
@@ -101,32 +101,41 @@
   // Cenas do Render: começa vazio; entram só as que você incluir (qualquer cena do modelo).
   function extrasLer() { try { return JSON.parse(localStorage.getItem('eva_rd_extra') || '{}'); } catch (e) { return {}; } }
   function extrasGravar(o) { try { localStorage.setItem('eva_rd_extra', JSON.stringify(o)); } catch (e) {} }
-  function extrasChave(a) { return (S.projeto || '') + '|' + a.chave; }
-  function extrasDe(a) {
-    var ids = extrasLer()[extrasChave(a)] || [], vivas = {};
+  // O Render é do PROJETO (fica na aba Projeto): uma lista só de cenas. Listas antigas, gravadas por
+  // conjunto ("projeto|conjunto"), são somadas na primeira leitura.
+  function extrasChave() { return (S.projeto || '') + '|*'; }
+  function extrasIds() {
+    var o = extrasLer(), k = extrasChave();
+    if (o[k]) return o[k];
+    var ids = [], pre = (S.projeto || '') + '|';
+    Object.keys(o).forEach(function (c) { if (c.indexOf(pre) === 0) (o[c] || []).forEach(function (id) { if (ids.indexOf(id) < 0) ids.push(id); }); });
+    return ids;
+  }
+  function extrasDe() {
+    var ids = extrasIds(), vivas = {};
     E.todas().forEach(function (c) { vivas[c.sid] = c; });
     return ids.map(function (id) { return vivas[id]; }).filter(function (c) { return !!c; });
   }
-  function cenasRender(a) { return extrasDe(a); }
+  function cenasRender() { return extrasDe(); }
   function linhasGerais() { return String(S.rd.crit || '').split('\n').map(tira).filter(function (c) { return c !== ''; }); }
 
-  X.render = function (a) {
-    var lista = cenasRender(a);
+  function nomeAmb(id) { var a = E.ambs().filter(function (x) { return x.chave === id; })[0]; return a ? a.nome : ''; }
+  X.render = function () {
+    var lista = cenasRender();
     var gerais = '<section class="card"><div class="card-h"><h3>Ajustes do projeto</h3></div><div class="card-b">' +
       opt('Tipo de projeto', 'Muda o texto de base do prompt.', seg('rd-tipo', TIPOS_PROJ, S.rd.tipo)) +
       opt('Iluminação', '', seg('rd-luz', [['frio', 'Branco frio'], ['quente', 'Branco quente']], S.rd.luz)) +
       opt('Pessoas', '', seg('rd-pub', [['1', 'Com público'], ['0', 'Sem público']], S.rd.pub ? '1' : '0')) +
       '<div style="padding-top:12px;border-top:1px solid var(--line)"><b class="leg" style="margin-bottom:8px">Ajustes gerais</b>' +
       '<textarea class="inp area" data-xi="rd-crit" data-fid="rd-crit" rows="3" placeholder="Uma frase por linha">' + esc(S.rd.crit) + '</textarea></div></div></section>';
-    var extras = extrasDe(a);
     var cartas = lista.map(function (c) {
-      var subs = subsDe(c.sid), fora = c.amb !== a.chave;
+      var subs = subsDe(c.sid), dono = c.amb ? nomeAmb(c.amb) : '';
       var linhas = subs.map(function (it, i) {
         return '<div class="sub"><input class="inp" data-xi="rd-de" data-sid="' + esc(c.sid) + '" data-i="' + i + '" data-fid="de_' + esc(c.sid) + '_' + i + '" placeholder="Elemento (ex.: linhas amarelas das colunas)" value="' + esc(it.de) + '">' +
           '<span class="seta">→</span><input class="inp" data-xi="rd-para" data-sid="' + esc(c.sid) + '" data-i="' + i + '" data-fid="pa_' + esc(c.sid) + '_' + i + '" placeholder="Por / fica assim (ex.: fita LED branco frio)" value="' + esc(it.para) + '">' +
           '<button class="ib sm" data-x="rd-del" data-sid="' + esc(c.sid) + '" data-i="' + i + '" title="Remover ajuste" aria-label="Remover ajuste">' + I('x') + '</button></div>';
       }).join('');
-      return '<section class="card"><div class="card-h"><div style="display:flex;gap:10px;align-items:center;min-width:0"><span class="chip ' + c.tipo_sym + '">' + esc(E.TIPO[c.tipo_sym]) + '</span><h3 style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(c.nome) + '</h3>' + (fora ? '<span class="hint">' + (c.amb ? 'de outro conjunto' : 'fora dos conjuntos') + '</span>' : '') + '</div>' +
+      return '<section class="card"><div class="card-h"><div style="display:flex;gap:10px;align-items:center;min-width:0"><span class="chip ' + c.tipo_sym + '">' + esc(E.TIPO[c.tipo_sym]) + '</span><h3 style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(c.nome) + '</h3>' + '<span class="hint">' + esc(dono || 'fora dos conjuntos') + '</span>' + '</div>' +
         '<div style="display:flex;gap:8px"><button class="btn ghost sm" data-x="rd-tirar" data-sid="' + esc(c.sid) + '" title="Remover do Render (a cena continua no modelo)">Remover</button>' +
         '<button class="btn sm" data-x="rd-copy" data-nome="' + esc(c.nome) + '">Copiar prompt</button></div></div><div class="card-b">' +
         '<pre class="prompt" data-prompt="' + esc(c.nome) + '" data-x="rd-copy" data-nome="' + esc(c.nome) + '" title="Clique para copiar">' + esc(S.rd.prompts[c.nome] || 'Gerando…') + '</pre>' +
@@ -135,11 +144,11 @@
     }).join('');
     var jaTem = {}; lista.forEach(function (c) { jaTem[c.sid] = true; });
     var outras = E.todas().filter(function (c) { return !jaTem[c.sid]; });
-    outras.sort(function (x, y) { return (x.amb === a.chave ? 0 : 1) - (y.amb === a.chave ? 0 : 1); });   // as do conjunto primeiro
+    outras.sort(function (x, y) { return (x.amb ? 0 : 1) - (y.amb ? 0 : 1); });   // as dos conjuntos primeiro
     var seletor = outras.length ? '<section class="card"><div class="card-h"><h3>Incluir cena</h3></div><div class="card-b" style="padding:6px 8px">' +
       outras.map(function (c) {
         return '<div class="row pick" style="cursor:pointer;grid-template-columns:auto minmax(0,1fr) auto auto" data-x="rd-incluir" data-sid="' + esc(c.sid) + '" role="button" tabindex="0"><span class="chip ' + c.tipo_sym + '">' + esc(E.TIPO[c.tipo_sym]) + '</span><span class="t1">' + esc(c.nome) + '</span>' +
-          '<span class="hint">' + (c.amb === a.chave ? 'neste conjunto' : (c.amb ? 'em outro conjunto' : 'fora dos conjuntos')) + '</span><span class="hint">＋ incluir</span></div>';
+          '<span class="hint">' + esc(c.amb ? nomeAmb(c.amb) : 'fora dos conjuntos') + '</span><span class="hint">＋ incluir</span></div>';
       }).join('') + '</div></section>' : '';
     if (!lista.length) cartas = '<div class="empty" style="padding:20px 0">' + I('spark') + '<b>Nenhuma cena incluída</b></div>';
     return '<div class="stack">' + gerais + cartas + seletor +
@@ -150,9 +159,8 @@
   X.build = function () {
     clearTimeout(buildT);
     buildT = setTimeout(function () {
-      var a = E.curAmb();
-      if (!a || S.view !== 'amb' || S.tab !== 'render' || !cenasRender(a).length) return;
-      su('build_prompts', JSON.stringify({ scenes: cenasRender(a).map(function (c) { return c.nome; }), lighting: S.rd.luz, tipo: S.rd.tipo, people: S.rd.pub, general: linhasGerais() }));
+      if (S.view !== 'proj' || S.ptab !== 'render' || !cenasRender().length) return;
+      su('build_prompts', JSON.stringify({ scenes: cenasRender().map(function (c) { return c.nome; }), lighting: S.rd.luz, tipo: S.rd.tipo, people: S.rd.pub, general: linhasGerais() }));
     }, 300);
   };
   window.promptsDone = function (res) {
@@ -480,14 +488,13 @@
      ====================================================================== */
   var garantindo = false;
   X.after = function () {
-    var a = E.curAmb();
     var querMapa = S.view === 'proj' && S.ptab === 'mapa';
     if (querMapa !== M.ligado) {
       M.ligado = querMapa;
       su('mapa_ativo', querMapa ? '1' : '0');
       if (querMapa) su('mapa_estado', JSON.stringify({ atualizar: true }));
     }
-    if (S.view === 'amb' && S.tab === 'render' && a && cenasRender(a).some(function (c) { return !S.rd.prompts[c.nome]; })) X.build();
+    if (S.view === 'proj' && S.ptab === 'render' && cenasRender().some(function (c) { return !S.rd.prompts[c.nome]; })) X.build();
   };
 
   X.init = function () {
@@ -504,19 +511,17 @@
     'rd-tipo': function (t) { S.rd.tipo = t.getAttribute('data-v'); X.salvar(); S.rd.prompts = {}; E.renderAll(); X.build(); },
     'rd-luz': function (t) { S.rd.luz = t.getAttribute('data-v'); X.salvar(); S.rd.prompts = {}; E.renderAll(); X.build(); },
     'rd-pub': function (t) { S.rd.pub = t.getAttribute('data-v') === '1'; X.salvar(); S.rd.prompts = {}; E.renderAll(); X.build(); },
-    'rd-incluir': function (t) { var a = E.curAmb(); if (!a) return; var o = extrasLer(), k = extrasChave(a); o[k] = o[k] || []; var id = t.getAttribute('data-sid'); if (o[k].indexOf(id) < 0) o[k].push(id); extrasGravar(o); E.renderAll(); X.build(); },
-    'rd-tirar': function (t) { var a = E.curAmb(); if (!a) return; var o = extrasLer(), k = extrasChave(a), id = t.getAttribute('data-sid'); o[k] = (o[k] || []).filter(function (x) { return x !== id; }); extrasGravar(o); E.renderAll(); },
+    'rd-incluir': function (t) { var o = extrasLer(), k = extrasChave(); o[k] = extrasIds().slice(); var id = t.getAttribute('data-sid'); if (o[k].indexOf(id) < 0) o[k].push(id); extrasGravar(o); E.renderAll(); X.build(); },
+    'rd-tirar': function (t) { var o = extrasLer(), k = extrasChave(), id = t.getAttribute('data-sid'); o[k] = extrasIds().filter(function (x) { return x !== id; }); extrasGravar(o); E.renderAll(); },
     'rd-copy': function (t) { var n = t.getAttribute('data-nome'), p = S.rd.prompts[n]; if (p) copiar(p, 'Prompt "' + n + '" copiado'); },
     'rd-copyall': function () {
-      var a = E.curAmb(); if (!a) return;
-      var txt = cenasRender(a).filter(function (c) { return S.rd.prompts[c.nome]; }).map(function (c) { return c.nome + '\n' + S.rd.prompts[c.nome]; }).join('\n\n');
-      if (txt) copiar(txt, 'Prompts do conjunto copiados'); else E.toast('Ainda não há prompt');
+      var txt = cenasRender().filter(function (c) { return S.rd.prompts[c.nome]; }).map(function (c) { return c.nome + '\n' + S.rd.prompts[c.nome]; }).join('\n\n');
+      if (txt) copiar(txt, 'Prompts copiados'); else E.toast('Ainda não há prompt');
     },
     'rd-txt': function () {
-      var a = E.curAmb(); if (!a) return;
-      var l = cenasRender(a).filter(function (c) { return S.rd.prompts[c.nome]; }).map(function (c) { return { scene: c.nome, prompt: S.rd.prompts[c.nome] }; });
+      var l = cenasRender().filter(function (c) { return S.rd.prompts[c.nome]; }).map(function (c) { return { scene: c.nome, prompt: S.rd.prompts[c.nome] }; });
       if (!l.length) { E.toast('Não há prompt para salvar'); return; }
-      su('export_prompts_txt', JSON.stringify({ prompts: l, name: 'prompts_' + a.nome }));
+      su('export_prompts_txt', JSON.stringify({ prompts: l, name: 'prompts_' + (S.projeto || 'projeto') }));
     },
     'rd-add': function (t) { var sid = t.getAttribute('data-sid'), s = garanteStore(sid); s.push({ de: '', para: '' }); E.renderAll(); var i = $('[data-fid="de_' + sid + '_' + (s.length - 1) + '"]'); if (i) i.focus(); },
     'rd-del': function (t) { var sid = t.getAttribute('data-sid'); garanteStore(sid).splice(parseInt(t.getAttribute('data-i'), 10), 1); salvarSubs(sid); E.renderAll(); },

@@ -158,7 +158,8 @@
 
   /* ----- ambiente ----- */
   function ambMain(a) {
-    var tabs = [['cenas', 'layers', 'Cenas', a.cenas.length], ['render', 'spark', 'Render', null], ['exp', 'export', 'Exportar', null]];
+    var tabs = [['cenas', 'layers', 'Cenas', a.cenas.length], ['exp', 'export', 'Exportar', null]];
+    if (S.tab !== 'cenas' && S.tab !== 'exp') S.tab = 'cenas';
     var titulo = S.ren ? '<input class="inp" id="renIn" value="' + esc(a.nome) + '" aria-label="Novo nome do conjunto" style="font-size:22px;font-weight:700;height:42px;max-width:100%">'
                        : '<h1>' + esc(a.nome) + '</h1>';
     var tps = ORDEM.map(function (t) { var n = a.cenas.filter(function (c) { return c.tipo_sym === t; }).length; return n ? '<span class="chip ' + t + '">' + n + ' ' + TIPO[t] + '</span>' : ''; }).join('');
@@ -169,7 +170,7 @@
         '<button class="btn ' + (S.conf ? 'danger' : 'ghost') + '" id="delBtn">' + (S.conf ? 'Confirmar exclusão' : 'Excluir') + '</button></div></div></div>' +
       '<nav class="tabs" role="tablist">' + tabs.map(function (t) {
         return '<button class="tab' + (S.tab === t[0] ? ' on' : '') + '" role="tab" aria-selected="' + (S.tab === t[0]) + '" data-tab="' + t[0] + '">' + I(t[1]) + t[2] + (t[3] != null ? '<span class="badge num">' + t[3] + '</span>' : '') + '</button>';
-      }).join('') + '</nav><div class="pane">' + ({ cenas: tabCenas, render: tabRender, exp: tabExp }[S.tab])(a) + '</div>';
+      }).join('') + '</nav><div class="pane">' + ({ cenas: tabCenas, exp: tabExp }[S.tab])(a) + '</div>';
   }
 
   function linhaCena(c, extra) {
@@ -185,7 +186,7 @@
       '</div></div>';
 
     // cenas do ambiente
-    h += '<section class="card"><div class="card-h"><h3>Cenas neste conjunto</h3></div><div class="list">';
+    h += '<section class="card no-conj"><div class="card-h"><h3>Cenas neste conjunto</h3><span class="chip nrm ok">' + I('check') + a.cenas.length + (a.cenas.length === 1 ? ' adicionada' : ' adicionadas') + '</span></div><div class="list">';
     if (!a.cenas.length) h += '<div class="empty" style="padding:22px 16px"><b>Nenhuma cena ainda</b></div>';
     a.cenas.forEach(function (c) {
       h += '<div class="row" data-scene="' + esc(c.sid) + '" tabindex="0">' + linhaCena(c) +
@@ -218,7 +219,6 @@
       '<button class="btn" data-legado="' + aba + '">Abrir na interface clássica</button></section>';
   }
   function ext(n, a) { return window.EVAX && window.EVAX[n] ? window.EVAX[n](a) : ''; }
-  function tabRender(a) { return ext('render', a); }
   function tabExp(a) {
     return '<div class="stack"><section class="card"><div class="card-b">' +
       opt('Pasta de saída', '', '<div style="display:flex;gap:8px;align-items:center;min-width:0"><span class="hint" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:320px" title="' + esc(S.pasta) + '">' + esc(S.pasta || 'Nenhuma escolhida') + '</span><button class="btn sm" id="pastaBtn">' + I('folder') + 'Escolher</button></div>') +
@@ -228,15 +228,15 @@
   /* ----- projeto ----- */
   function projMain() {
     var l = ambs(), np = nPend();
-    var tabs = [['exp', 'Exportar kit', null], ['planta', 'Planta e elétrica', null], ['mapa', 'Mapa de Artes', null], ['logos', 'Logos', null]];
+    var tabs = [['exp', 'Exportar kit', null], ['planta', 'Planta e elétrica', null], ['mapa', 'Mapa de Artes', null], ['render', 'Render', null], ['logos', 'Logos', null]];
     return '<div class="mh"><div class="crumb"><span>Projeto</span></div>' +
       '<div class="mh-r"><div style="min-width:0"><h1>' + esc(S.projeto || 'Projeto') + '</h1><div class="meta">' +
-        '<span><b class="num">' + l.length + '</b> conjuntos</span><span><b class="num">' + totalCenas() + '</b> cenas no kit</span>' +
+        '<span><b class="num">' + l.length + '</b> ' + (l.length === 1 ? 'conjunto' : 'conjuntos') + '</span>' +
         (S.ks ? (np ? '<button class="chip warn nrm" id="pendChip">' + I('alert') + np + (np === 1 ? ' pendência' : ' pendências') + '</button>' : '<span class="chip ok nrm">' + I('check') + 'Sem pendências</span>') : '') +
       '</div></div><div class="acts"><button class="ib' + (S.ptab === 'pre' ? ' on' : '') + '" id="preBtn" aria-label="Predefinição" title="Predefinição">' + I('gear') + '</button></div></div></div>' +
-      '<nav class="tabs">' + tabs.map(function (t) {
+      '<nav class="tabs up">' + tabs.map(function (t) {
         return '<button class="tab' + (S.ptab === t[0] ? ' on' : '') + '" data-ptab="' + t[0] + '">' + t[1] + (t[2] != null ? '<span class="badge num">' + t[2] + '</span>' : '') + '</button>';
-      }).join('') + '</nav><div class="pane">' + ({ pre: projPre, logos: projLogos, exp: projExp, planta: projPlanta, mapa: projMapa }[S.ptab] || projExp)() + '</div>';
+      }).join('') + '</nav><div class="pane">' + ({ pre: projPre, logos: projLogos, exp: projExp, planta: projPlanta, mapa: projMapa, render: projRender }[S.ptab] || projExp)() + '</div>';
   }
   // Nome de arquivo no kit: ISO/PLANTA sem número quando há uma só; várias (e VISTA/RENDER) numeradas.
   // Tem que ficar igual a Kit.plano_exportacao (kit.rb).
@@ -324,6 +324,7 @@
   function projPre() { return ext('pre'); }
   function projLogos() { return ext('logos'); }
   function projMapa() { return ext('mapa'); }
+  function projRender() { return ext('render'); }
 
   /* ----- rodapé: registro do que acontece ----- */
   var IC = { ok: 'check', warn: 'alert', info: 'info', err: 'alert' };
@@ -563,7 +564,7 @@
   window.switchTab = function (t) {
     if (t === 'logos') { S.view = 'proj'; S.ptab = 'logos'; }
     else if (t === 'mapa') { S.view = 'proj'; S.ptab = 'mapa'; }
-    else if (t === 'render') { S.view = 'amb'; S.tab = 'render'; }
+    else if (t === 'render') { S.view = 'proj'; S.ptab = 'render'; }
     else if (t === 'pres') { S.view = 'proj'; S.ptab = 'pre'; }
     renderAll();
   };
