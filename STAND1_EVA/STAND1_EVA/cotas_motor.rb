@@ -29,6 +29,7 @@ module STAND1
       CLASSE_PAREDE_ALT_M = 1.8    # parede: tão alta quanto isto
       CLASSE_PILAR_LADO_M = 0.60   # pilar/ripa: seção pequena e alta
       CLASSE_BALCAO_ALT   = [0.9, 1.3].freeze   # balcão: entre 90 cm e 1,30 m (mesa e cadeira ficam abaixo)
+      CLASSE_BALCAO_COMP  = 1.4                 # e comprido: bistrô, jardineira e pedestal (até 1,4 m) são mobiliário
 
       # l: maior lado horizontal, s: menor lado horizontal, h: altura (todos em polegadas).
       def self.classe(l, s, h)
@@ -41,7 +42,9 @@ module STAND1
         end
         # palco: baixo e largo; entre 60 e 90 cm só quando é comprido (mesa de 75 cm não é palco)
         return :palco if hm <= 0.9 && lm >= CLASSE_COMP_M && sm >= 0.8 && (hm <= 0.6 || lm >= 2.5)
-        return :balcao if hm >= CLASSE_BALCAO_ALT[0] && hm <= CLASSE_BALCAO_ALT[1] && lm >= 0.8
+        if hm >= CLASSE_BALCAO_ALT[0] && hm <= CLASSE_BALCAO_ALT[1] && lm >= 0.8
+          return lm >= CLASSE_BALCAO_COMP ? :balcao : :mobiliario
+        end
         return :mobiliario if lm < 0.8 || hm < CLASSE_BALCAO_ALT[0]
         :estrutura
       end

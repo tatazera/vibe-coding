@@ -67,7 +67,9 @@ module STAND1
                  umin: us.min, umax: us.max, vmin: vs.min, vmax: vs.max, eixos: eixos, l: l, s: s, h: h,
                  classe: CotasMotor.classe(l, s, h), grande: grande, pai: pai }
           nos << no
-          folha = !grande && CotasIso.parede?(eixos)          # o piso é aberto: pode ser feito de carpetes
+          # parede é folha; mobiliário (bistrô, jardineira, mesa) também: as folhas e peças de dentro não guiam cota
+          # (uma jardineira tem dezenas de grupos de folhagem). O piso é aberto: pode ser feito de carpetes.
+          folha = !grande && (CotasIso.parede?(eixos) || no[:classe] == :mobiliario)
           next if folha || (!grande && eixos.map { |v| Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) }.max < ABRE_MIN_M / 0.0254)
           filhos = e.is_a?(Sketchup::Group) ? e.entities : defn.entities
           varrer(filhos, etr, fr, area, estado, no, nos, fora)
