@@ -266,7 +266,6 @@ module STAND1
       # Com uma cena só e um arquivo escolhido para substituir, grava por cima
       # dele (o formato segue a extensão: .jpg sai JPEG). Com várias cenas cada
       # uma grava com o próprio nome — um arquivo só não comporta várias cenas.
-      # NOME.png -> NOME - cotas.png
       def self.caminho_saida(s, page)
         alvo = s[:replace].to_s
         if !alvo.empty? && s[:pages].length == 1

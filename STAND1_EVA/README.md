@@ -44,8 +44,8 @@ A câmera e a geometria vêm da imagem: o texto não descreve ângulo nem o esta
   corte que era feito à mão. A margem é medida na resolução final da imagem (texto e pontos de
   cota têm tamanho fixo em pixel). Só em câmera paralela; vistas e renders saem como a cena está, e o
   corte nunca passa do quadro da cena. A resolução escolhida vale para o lado maior da imagem
-- **ISO com cotas:** marque **Gerar também a ISO com cotas** e cada ISO (câmera paralela) sai em
-  dois arquivos: `NOME.png` e `NOME - cotas.png`. As cotas são **nativas do SketchUp** (herdam o
+- **Detalhamento (cotas):** com o Detalhamento ligado no conjunto, a ISO, a planta e a vista (câmera
+  paralela) saem **cotadas, em um arquivo só** (`NOME.png`); desligado, saem limpas. As cotas são **nativas do SketchUp** (herdam o
   estilo e a cor de cotas do seu modelo; o EVA pede o vinho e os pontos nas pontas quando a
   versão do SketchUp deixa): largura e profundidade nas **duas arestas do piso que a câmera vê na
   frente**, afastadas do estande, e a **altura total** na quina mais à esquerda. A altura (a que o
