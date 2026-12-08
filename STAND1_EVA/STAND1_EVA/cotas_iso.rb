@@ -203,12 +203,71 @@ module STAND1
           z: base[:z] }
       end
 
-      # { zmin:, zmax:, n:, topos: } das paredes/testeiras no quadro da cena (base mais baixa, topo mais alto).
+      # Altura do estande pelas paredes/testeiras do quadro: { zmin:, zmax:, n:, topos:, elevadas: }.
+      # zmax é a altura PRINCIPAL — a das paredes que dominam a cena (maior área de face) —, não a peça
+      # mais alta: um painel de LED sobre treliça, a 7 m, não vira a "altura do estande" medida na quina.
+      # O que passa dessa altura vai em :elevadas ([{ min: [x, y], max: [x, y], zmin:, zmax: }]) e ganha
+      # cota própria, junto da peça.
+      ALTA_EXTRA_M = 0.30      # passa da altura principal por mais que isto: peça elevada, cota própria
+      ELEVADAS_MAX = 3
+
       def self.alturas(nos)
         ps = nos.select { |n| !n[:grande] && parede?(n[:eixos]) }
         return nil if ps.empty?
-        { zmin: ps.map { |n| n[:zmin] }.min, zmax: ps.map { |n| n[:zmax] }.max, n: ps.size, topos: ps.map { |n| n[:zmax] } }
+        extra = ALTA_EXTRA_M * M
+        grupos = []
+        ps.sort_by { |n| n[:zmax] }.each do |n|
+          g = grupos.last
+          if g && n[:zmax] - g.last[:zmax] <= extra then g << n else grupos << [n] end
+        end
+        dom = grupos.max_by { |g| g.sum { |n| n[:l] * (n[:zmax] - n[:zmin]) } }
+        topo = dom.map { |n| n[:zmax] }.max
+        baixas = ps.select { |n| n[:zmax] <= topo + 1e-6 }
+        altas  = ps - baixas
+        { zmin: baixas.map { |n| n[:zmin] }.min, zmax: topo, n: baixas.size, topos: baixas.map { |n| n[:zmax] },
+          elevadas: agrupar_xy(altas).sort_by { |e| -(e[:max][0] - e[:min][0]) * (e[:zmax] - e[:zmin]) }.first(ELEVADAS_MAX) }
       end
+
+      # Junta peças que se tocam em planta (painel + moldura + testeira do mesmo elemento).
+      def self.agrupar_xy(nos)
+        j = ALTA_EXTRA_M * M
+        grupos = []
+        nos.each do |n|
+          b = { min: [n[:xmin], n[:ymin]], max: [n[:xmax], n[:ymax]], zmin: n[:zmin], zmax: n[:zmax] }
+          loop do
+            g = grupos.find { |o| o[:min][0] <= b[:max][0] + j && o[:max][0] >= b[:min][0] - j && o[:min][1] <= b[:max][1] + j && o[:max][1] >= b[:min][1] - j }
+            break unless g
+            grupos.delete(g)
+            b = { min: [[b[:min][0], g[:min][0]].min, [b[:min][1], g[:min][1]].min], max: [[b[:max][0], g[:max][0]].max, [b[:max][1], g[:max][1]].max],
+                  zmin: [b[:zmin], g[:zmin]].min, zmax: [b[:zmax], g[:zmax]].max }
+          end
+          grupos << b
+        end
+        grupos
+      end
+
+      # Quina de uma caixa em planta que fica mais à esquerda da imagem, e o afastamento para fora pelo
+      # eixo que leva mais para a esquerda. Devolve [x, y, [ox, oy, 0]].
+      def self.quina_esquerda(emn, emx, z0, u_de, off)
+        ecantos = [[emn[0], emn[1]], [emx[0], emn[1]], [emx[0], emx[1]], [emn[0], emx[1]]]
+        lx, ly = ecantos.min_by { |x, y| u_de.call([x, y, z0]) }
+        lox = lx == emn[0] ? -1.0 : 1.0
+        loy = ly == emn[1] ? -1.0 : 1.0
+        ux = u_de.call([lx + lox * off, ly, z0]) - u_de.call([lx, ly, z0])
+        uy = u_de.call([lx, ly + loy * off, z0]) - u_de.call([lx, ly, z0])
+        [lx, ly, ux <= uy ? [lox * off, 0.0, 0.0] : [0.0, loy * off, 0.0]]
+      end
+
+      # Cotas próprias das peças elevadas: da base do estande até a peça (se ela está no alto) e a
+      # altura da peça, em escada, na quina dela mais à esquerda da imagem.
+      def self.cotas_elevadas(elevadas, zbase, z0, u_de, off)
+        elevadas.flat_map do |e|
+          x, y, o = quina_esquerda(e[:min], e[:max], z0, u_de, off)
+          zs = e[:zmin] - zbase > NIVEL_ALTO_M * M ? [zbase, e[:zmin], e[:zmax]] : [zbase, e[:zmax]]
+          zs.each_cons(2).map { |za, zb| { a: [x, y, za], b: [x, y, zb], off: o, valor: (zb - za).abs } }
+        end
+      end
+      NIVEL_ALTO_M = 0.5       # peça a mais que isto do chão: a cota mostra também a altura até ela
 
       # ── Posições das cotas (puro: testável sem o SketchUp) ───────────────────
 
@@ -233,14 +292,7 @@ module STAND1
 
         # quina mais à esquerda da imagem: onde sobe a cota de altura
         emn, emx = env_xy || [[mn[0], mn[1]], [mx[0], mx[1]]]
-        ecantos = [[emn[0], emn[1]], [emx[0], emn[1]], [emx[0], emx[1]], [emn[0], emx[1]]]
-        lx, ly = ecantos.min_by { |x, y| u_de.call([x, y, z0]) }
-        lox = lx == emn[0] ? -1.0 : 1.0
-        loy = ly == emn[1] ? -1.0 : 1.0
-        # afasta pelo eixo que leva mais para a esquerda da imagem
-        ux = u_de.call([lx + lox * off, ly, z0]) - u_de.call([lx, ly, z0])
-        uy = u_de.call([lx, ly + loy * off, z0]) - u_de.call([lx, ly, z0])
-        off_alt = ux <= uy ? [lox * off, 0.0, 0.0] : [0.0, loy * off, 0.0]
+        lx, ly, off_alt = quina_esquerda(emn, emx, z0, u_de, off)
 
         {
           larg: { a: [fx, fy, z0], b: [ax, fy, z0], off: [0.0, oy * off, 0.0], valor: (mx[0] - mn[0]).abs },
@@ -414,6 +466,11 @@ module STAND1
 
         ents = model.entities
         lista = pos.values
+        if alt && alt[:elevadas].any?
+          u_de = ->(p) { Planta.proj(Geom::Point3d.new(*p), fr)[0] }
+          off = pos[:alt][:off].map(&:abs).max
+          lista += cotas_elevadas(alt[:elevadas], alt[:zmin], mn.z, u_de, off)
+        end
         if niveis && alt
           # Níveis de altura: da base até cada topo de parede/testeira, na mesma quina, mais perto do estande.
           zs = niveis_de_altura(alt[:topos], alt[:zmin], alt[:zmax])

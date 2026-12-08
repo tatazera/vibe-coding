@@ -328,12 +328,12 @@ module STAND1
       CORTE_PCT = 3.0
       SONDA_W   = 1200
 
-      def self.corte_auto?(s, view, com_cotas = false)
+      def self.corte_auto?(s, view, _com_cotas = false)
         return false unless s[:corte]
         cam = view.camera
         return false if cam.perspective?
         tipo = Planta.tipo_camera(cam)[:tipo]
-        [:planta, :iso].include?(tipo) || (com_cotas && tipo == :vista)
+        [:planta, :iso, :vista].include?(tipo)
       rescue
         false
       end

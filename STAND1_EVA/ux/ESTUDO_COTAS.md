@@ -134,3 +134,14 @@ segurança para modelo pesado. Planta, vista, ISO e a futura prévia (fase 2) co
 | parcial de 9,20 m e trechos estranhos | cadeiras/mesas (até 0,9 m) liam como balcão ou palco; séries repetidas guiavam | balcão só entre 0,90 e 1,30 m; mesa e cadeira são mobiliário; série de 4+ peças iguais não guia |
 | dois totais quase iguais | o total da estrutura ia num 3º nível | um total por lado; quando o palco passa do piso, a cadeia vai até ele e a borda do piso vira divisão |
 | carpetes não apareciam na cadeia | o piso não era aberto na leitura | o piso é aberto; parte de piso (≤ 90% da área) guia a cadeia |
+
+## Proporção da imagem e peças elevadas (terceiro teste)
+
+- **Proporção padrão:** planta, vista e ISO saem na proporção padrão mais próxima do desenho
+  (16:9, 3:2, 4:3, 1:1, 3:4, 2:3, 9:16). Só o lado menor cresce, e o desenho fica centralizado, para
+  encaixar no Canva sem sobrar fundo branco. Sem cotas, a imagem não passa do quadro da cena; se
+  nenhuma proporção couber, ela fica como está.
+- **Altura da ISO:** a cota da quina mede a altura das paredes que dominam a cena (maior área de face),
+  não a peça mais alta. Uma peça que passa dessa altura em mais de 30 cm (painel de LED sobre treliça,
+  testeira alta) ganha cota própria, junto dela: do chão até a peça e a altura da peça, em escada.
+  São no máximo 3 peças.

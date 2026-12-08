@@ -183,7 +183,26 @@ module STAND1
           fv0 = [fv0, limite[:v0]].max; fv1 = [fv1, limite[:v1]].min
         end
         return nil if fu1 - fu0 <= 0 || fv1 - fv0 <= 0
-        { du: (fu0 + fu1) / 2.0, dv: (fv0 + fv1) / 2.0, w: fu1 - fu0, h: fv1 - fv0 }
+        cu = (fu0 + fu1) / 2.0; cv = (fv0 + fv1) / 2.0
+        w, h = proporcao(fu1 - fu0, fv1 - fv0, cu, cv, limite)
+        { du: cu, dv: cv, w: w, h: h }
+      end
+
+      # Proporções de imagem padrão (as do Canva, do PowerPoint e dos recortes do Windows). A imagem
+      # sai na mais próxima delas, só CRESCENDO o lado menor, com o desenho centralizado: no Canva ela
+      # encaixa sem sobra de fundo branco.
+      PROPORCOES = [16.0 / 9, 3.0 / 2, 4.0 / 3, 1.0, 3.0 / 4, 2.0 / 3, 9.0 / 16].freeze
+
+      # [w, h] na proporção padrão que menos aumenta a área; respeita o limite (quadro da cena, sem
+      # cotas) — se nenhuma cabe nele, fica como está.
+      def self.proporcao(w, h, cu = 0.0, cv = 0.0, limite = nil)
+        a = w / h
+        cands = PROPORCOES.map { |r| r >= a ? [h * r, h] : [w, w / r] }.sort_by { |cw, ch| cw * ch }
+        cabe = lambda do |cw, ch|
+          !limite || (cu - cw / 2.0 >= limite[:u0] - 1e-6 && cu + cw / 2.0 <= limite[:u1] + 1e-6 &&
+                      cv - ch / 2.0 >= limite[:v0] - 1e-6 && cv + ch / 2.0 <= limite[:v1] + 1e-6)
+        end
+        cands.find { |cw, ch| cabe.call(cw, ch) } || [w, h]
       end
 
       # ── Posições 3D: converte as cotas da tela em { a:, b:, off:, valor: } ────────
