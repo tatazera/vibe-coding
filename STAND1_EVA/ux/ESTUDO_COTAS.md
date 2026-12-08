@@ -95,3 +95,10 @@ existentes no modelo. Só leitura.
 - `exporter.rb`: a vista paralela horizontal também sai com a versão " - cotas".
 - Fica para as fases 2 e 3: prévia em Overlay, diagnóstico das cotas manuais, "Sempre/Nunca cotar" por
   peça, cadeias nos lados de cima e direita, carpetes de cor diferente como guia, amarração interna.
+
+## Leitura única por cena (`cotas_leitura.rb`)
+
+Antes cada tipo de cota percorria o modelo por conta própria (ISO: 3 varreduras; planta: 2). Agora há
+uma leitura só por cena: só entra o que está no quadro e visível na cena; peça fora do quadro nem é
+aberta (basta a caixa); piso e parede são folhas; peça menor que 0,8 m não é aberta; limite de
+segurança para modelo pesado. Planta, vista, ISO e a futura prévia (fase 2) consomem a mesma lista.

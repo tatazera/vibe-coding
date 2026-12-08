@@ -13,6 +13,7 @@ require_relative 'autoupdate'
 require_relative 'mapa_artes'
 require_relative 'planta'
 require_relative 'cotas_motor'
+require_relative 'cotas_leitura'
 require_relative 'cotas_iso'
 require_relative 'kit'
 

@@ -63,16 +63,17 @@ module STAND1
 
       # ── Envelope do estande ──────────────────────────────────────────────────
 
-      # { min: Point3d, max: Point3d } em coordenadas do mundo, ou nil.
-      def self.envoltoria(model, view, avisos, nome)
-        cam  = view.camera
-        area = Planta.area_visivel(cam, view)
-        return nil unless area
-        fr     = Planta.frame(cam)
-        estado = Planta.novo_estado
-        box    = { min: nil, max: nil }
-        varrer(model.entities, Geom::Transformation.new, fr, area, estado, box)
-        avisos << "#{nome}: modelo muito pesado — leitura do envelope interrompida (cotas podem estar incompletas)." if estado[:estourou]
+      LeituraNos = CotasLeitura
+
+      # { min: Point3d, max: Point3d } do envelope do que está no quadro, ou nil. Peças maiores que o
+      # quadro (o piso geral, o conjunto) não contam; o que está dentro delas, sim.
+      def self.envoltoria(nos)
+        box = { min: nil, max: nil }
+        nos.each do |n|
+          next if n[:grande]
+          next unless LeituraNos.so_sob?(n) { |a| a[:grande] }
+          expandir(box, n[:pts])
+        end
         box[:min] ? box : nil
       end
 
@@ -86,34 +87,6 @@ module STAND1
         EXCLUIR_TAGS.include?(base) || base == Planta.norm_tag(Planta::TAG_NOME)
       rescue
         false
-      end
-
-      def self.varrer(ents, tr, fr, area, estado, box)
-        aw = area[:umax] - area[:umin]
-        ah = area[:vmax] - area[:vmin]
-        ents.each do |e|
-          next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
-          return if Planta.livre_estourou?(estado)
-          next unless Planta.visivel?(e)
-          next if Planta.ignorada?(e)
-          next if descartar?(e)
-          etr  = tr * e.transformation
-          defn = e.definition
-          bb   = defn.bounds
-          next if bb.empty?
-          pts = (0..7).map { |i| bb.corner(i).transform(etr) }
-          next if Planta.fora_do_quadro?(pts, fr, area)      # outro espaço do arquivo
-          us = []; vs = []
-          pts.each { |q| u, v = Planta.proj(q, fr); us << u; vs << v }
-          if (us.max - us.min) > GRANDE_VEZES * aw || (vs.max - vs.min) > GRANDE_VEZES * ah
-            # Maior que o quadro: ou é um conjunto (abre e olha dentro) ou é piso geral (folha
-            # grande: sai).
-            filhos = e.is_a?(Sketchup::Group) ? e.entities : defn.entities
-            varrer(filhos, etr, fr, area, estado, box)
-          else
-            expandir(box, pts)
-          end
-        end
       end
 
       def self.expandir(box, pts)
@@ -162,15 +135,11 @@ module STAND1
       end
 
       # { min: [x, y], max: [x, y], z: topo } do piso do estande no quadro da cena, ou nil.
-      def self.piso(model, view, avisos, nome)
-        cam  = view.camera
-        area = Planta.area_visivel(cam, view)
-        return nil unless area
-        fr     = Planta.frame(cam)
-        estado = Planta.novo_estado
-        cand   = []
-        varrer_pisos(model.entities, Geom::Transformation.new, fr, area, estado, cand)
-        avisos << "#{nome}: modelo muito pesado — leitura do piso interrompida." if estado[:estourou]
+      def self.piso(nos)
+        cand = nos.select { |n| !n[:grande] && piso?(n[:eixos]) }.map do |n|
+          { xmin: n[:xmin], xmax: n[:xmax], ymin: n[:ymin], ymax: n[:ymax], z: n[:zmax],
+            area: (n[:xmax] - n[:xmin]) * (n[:ymax] - n[:ymin]) }
+        end
         return nil if cand.empty?
         base = cand.max_by { |c| c[:area] }
         grupo = [base]
@@ -191,81 +160,11 @@ module STAND1
           z: base[:z] }
       end
 
-      def self.varrer_pisos(ents, tr, fr, area, estado, cand)
-        aw = area[:umax] - area[:umin]
-        ah = area[:vmax] - area[:vmin]
-        ents.each do |e|
-          next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
-          return if Planta.livre_estourou?(estado)
-          next unless Planta.visivel?(e)
-          next if Planta.ignorada?(e)
-          next if descartar?(e)
-          etr  = tr * e.transformation
-          defn = e.definition
-          bb   = defn.bounds
-          next if bb.empty?
-          pts = (0..7).map { |i| bb.corner(i).transform(etr) }
-          next if Planta.fora_do_quadro?(pts, fr, area)      # outro espaço do arquivo
-          c0 = bb.corner(0).transform(etr)
-          eixos = [1, 2, 4].map { |i| q = bb.corner(i).transform(etr); [q.x - c0.x, q.y - c0.y, q.z - c0.z] }
-          if piso?(eixos)
-            us = []; vs = []
-            pts.each { |q| u, v = Planta.proj(q, fr); us << u; vs << v }
-            # piso geral do pavilhão: maior que o quadro da cena
-            next if (us.max - us.min) > GRANDE_VEZES * aw || (vs.max - vs.min) > GRANDE_VEZES * ah
-            xs = pts.map(&:x); ys = pts.map(&:y)
-            cand << { xmin: xs.min, xmax: xs.max, ymin: ys.min, ymax: ys.max, z: pts.map(&:z).max,
-                      area: (xs.max - xs.min) * (ys.max - ys.min) }
-          else
-            maior = eixos.map { |v| Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) }.max
-            next if maior < PISO_LADO_MIN_M * M
-            filhos = e.is_a?(Sketchup::Group) ? e.entities : defn.entities
-            varrer_pisos(filhos, etr, fr, area, estado, cand)
-          end
-        end
-      end
-
-      # { zmin:, zmax:, n: } das paredes/testeiras no quadro da cena (base mais baixa, topo mais alto).
-      def self.alturas(model, view, avisos, nome)
-        cam  = view.camera
-        area = Planta.area_visivel(cam, view)
-        return nil unless area
-        fr     = Planta.frame(cam)
-        estado = Planta.novo_estado
-        acc    = { zmin: nil, zmax: nil, n: 0, topos: [] }
-        varrer_paredes(model.entities, Geom::Transformation.new, fr, area, estado, acc)
-        avisos << "#{nome}: modelo muito pesado — leitura das paredes interrompida (altura pode estar incompleta)." if estado[:estourou]
-        acc[:zmin] ? acc : nil
-      end
-
-      def self.varrer_paredes(ents, tr, fr, area, estado, acc)
-        ents.each do |e|
-          next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
-          return if Planta.livre_estourou?(estado)
-          next unless Planta.visivel?(e)
-          next if Planta.ignorada?(e)
-          next if descartar?(e)
-          etr  = tr * e.transformation
-          defn = e.definition
-          bb   = defn.bounds
-          next if bb.empty?
-          pts = (0..7).map { |i| bb.corner(i).transform(etr) }
-          next if Planta.fora_do_quadro?(pts, fr, area)      # outro espaço do arquivo
-          c0 = bb.corner(0).transform(etr)
-          eixos = [1, 2, 4].map { |i| q = bb.corner(i).transform(etr); [q.x - c0.x, q.y - c0.y, q.z - c0.z] }
-          if parede?(eixos)
-            zs = pts.map(&:z)
-            acc[:zmin] = acc[:zmin] ? [acc[:zmin], zs.min].min : zs.min
-            acc[:zmax] = acc[:zmax] ? [acc[:zmax], zs.max].max : zs.max
-            acc[:n] += 1
-            acc[:topos] << zs.max
-          else
-            maior = eixos.map { |v| Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) }.max
-            next if maior < PAREDE_COMP_MIN_M * M            # não cabe uma parede dentro
-            filhos = e.is_a?(Sketchup::Group) ? e.entities : defn.entities
-            varrer_paredes(filhos, etr, fr, area, estado, acc)
-          end
-        end
+      # { zmin:, zmax:, n:, topos: } das paredes/testeiras no quadro da cena (base mais baixa, topo mais alto).
+      def self.alturas(nos)
+        ps = nos.select { |n| !n[:grande] && parede?(n[:eixos]) }
+        return nil if ps.empty?
+        { zmin: ps.map { |n| n[:zmin] }.min, zmax: ps.map { |n| n[:zmax] }.max, n: ps.size, topos: ps.map { |n| n[:zmax] } }
       end
 
       # ── Posições das cotas (puro: testável sem o SketchUp) ───────────────────
@@ -338,7 +237,9 @@ module STAND1
         area = Planta.area_visivel(cam, view)
         return nil unless area
         fr = Planta.frame(cam)
-        pi = piso(model, view, avisos, nome)
+        nos = LeituraNos.ler(model, view, avisos, nome)
+        return nil unless nos
+        pi = piso(nos)
         unless pi
           avisos << "#{nome}: cotas ignoradas (piso do estande não encontrado no quadro da cena)."
           return nil
@@ -349,7 +250,7 @@ module STAND1
           u, v = proj.call([x, y, pi[:z]]); us << u; vs << v
         end
         piso2 = { umin: us.min, umax: us.max, vmin: vs.min, vmax: vs.max }
-        pecas = pecas_2d(model, view, area, fr, piso2, tipo)
+        pecas = pecas_2d(nos, piso2, tipo)
         base = piso2
         if tipo == :vista
           # larguras: do piso ao que passa dele; alturas: do chão ao topo das peças que guiam
@@ -388,51 +289,27 @@ module STAND1
         end
       end
 
-      # Peças do quadro projetadas na tela e classificadas pela forma (ver CotasMotor.classe).
-      # piso2: retângulo do piso na tela. Na planta só entram peças sobre o piso.
-      def self.pecas_2d(model, view, area, fr, piso2, tipo)
-        estado = Planta.novo_estado
-        out    = []
-        varrer_2d(model.entities, Geom::Transformation.new, fr, area, estado, piso2, tipo, out)
-        out
-      rescue
-        []
-      end
-
       PECA_CONJUNTO = 0.8    # peça que cobre 80% do piso na largura (e na profundidade, na planta) é um conjunto: abre
 
-      def self.varrer_2d(ents, tr, fr, area, estado, piso2, tipo, out)
+      # Peças do quadro projetadas na tela e classificadas pela forma (ver CotasMotor.classe).
+      # piso2: retângulo do piso na tela. Na planta só entram peças sobre o piso; os conjuntos
+      # (o estande inteiro) não contam, mas o que está dentro deles, sim.
+      def self.pecas_2d(nos, piso2, tipo)
         pw = piso2[:umax] - piso2[:umin]
         ph = piso2[:vmax] - piso2[:vmin]
-        ents.each do |e|
-          next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
-          return if Planta.livre_estourou?(estado)
-          next unless Planta.visivel?(e)
-          next if Planta.ignorada?(e)
-          next if descartar?(e)
-          etr  = tr * e.transformation
-          defn = e.definition
-          bb   = defn.bounds
-          next if bb.empty?
-          pts = (0..7).map { |i| bb.corner(i).transform(etr) }
-          next if Planta.fora_do_quadro?(pts, fr, area)
-          us = []; vs = []
-          pts.each { |q| u, v = Planta.proj(q, fr); us << u; vs << v }
-          # fora do piso (planta: nos dois sentidos; vista: na largura)
-          next if us.max < piso2[:umin] || us.min > piso2[:umax]
-          next if tipo == :planta && (vs.max < piso2[:vmin] || vs.min > piso2[:vmax])
-          c0 = bb.corner(0).transform(etr)
-          eixos = [1, 2, 4].map { |i| q = bb.corner(i).transform(etr); [q.x - c0.x, q.y - c0.y, q.z - c0.z] }
-          l, s2, h = dimensoes(eixos)
-          cl = CM.classe(l, s2, h)
-          conjunto = (us.max - us.min) >= PECA_CONJUNTO * pw && (tipo == :vista || (vs.max - vs.min) >= PECA_CONJUNTO * ph)
-          if conjunto && cl == :estrutura
-            filhos = e.is_a?(Sketchup::Group) ? e.entities : defn.entities
-            varrer_2d(filhos, etr, fr, area, estado, piso2, tipo, out)        # o estande inteiro: abre
-          else
-            out << { classe: cl, umin: us.min, umax: us.max, vmin: vs.min, vmax: vs.max, l: l, s: s2, h: h }
-          end
+        conjunto = lambda do |n|
+          n[:classe] == :estrutura && (n[:umax] - n[:umin]) >= PECA_CONJUNTO * pw &&
+            (tipo == :vista || (n[:vmax] - n[:vmin]) >= PECA_CONJUNTO * ph)
         end
+        out = []
+        nos.each do |n|
+          next if n[:umax] < piso2[:umin] || n[:umin] > piso2[:umax]               # fora do piso na largura
+          next if tipo == :planta && (n[:vmax] < piso2[:vmin] || n[:vmin] > piso2[:vmax])
+          next if conjunto.call(n)
+          next unless LeituraNos.so_sob?(n) { |a| conjunto.call(a) }
+          out << { classe: n[:classe], umin: n[:umin], umax: n[:umax], vmin: n[:vmin], vmax: n[:vmax], l: n[:l], s: n[:s], h: n[:h] }
+        end
+        out
       end
 
       # eixos: 3 arestas da caixa no mundo. Devolve [maior lado horizontal, menor lado horizontal, altura].
@@ -449,7 +326,8 @@ module STAND1
       # ── Desenho ───────────────────────────────────────────────────────────────
 
       def self.construir(model, view, avisos, nome, niveis = false)
-        box = envoltoria(model, view, avisos, nome)
+        nos = LeituraNos.ler(model, view, avisos, nome)
+        box = nos && envoltoria(nos)
         unless box
           avisos << "#{nome}: cotas da ISO ignoradas (nenhum estande encontrado no quadro da cena)."
           return nil
@@ -460,14 +338,14 @@ module STAND1
         mn  = box[:min]; mx = box[:max]
         # Largura e profundidade: o PISO do estande (o m² do orçamento), não tudo que está no
         # quadro. Sem piso achado, cai no envelope e avisa.
-        pi = piso(model, view, avisos, nome)
+        pi = piso(nos)
         if pi
           mn = Geom::Point3d.new(pi[:min][0], pi[:min][1], pi[:z])
           mx = Geom::Point3d.new(pi[:max][0], pi[:max][1], [mx.z, pi[:z]].max)
         else
           avisos << "#{nome}: piso do estande não encontrado — largura e profundidade pelo envelope de tudo que está no quadro."
         end
-        alt = alturas(model, view, avisos, nome)
+        alt = alturas(nos)
         alt_z = alt ? [alt[:zmin], alt[:zmax]] : nil
         avisos << "#{nome}: nenhuma parede/testeira achada no quadro — a altura da ISO é o topo de tudo que está nele." unless alt
         pos = posicoes([mn.x, mn.y, mn.z], [mx.x, mx.y, mx.z], [d.x, d.y, d.z],
