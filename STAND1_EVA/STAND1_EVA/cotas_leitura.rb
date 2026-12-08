@@ -8,7 +8,7 @@
 #
 # O que a leitura NÃO faz:
 #   • não entra em peça fora do quadro (basta a caixa dela, sem abrir);
-#   • não entra em piso nem em parede (são folhas), nem em peça menor que 0,8 m (detalhe);
+#   • não entra em parede (é folha), nem em peça menor que 0,8 m (detalhe);
 #   • para quando o modelo é pesado demais (limite de Planta.novo_estado) e avisa.
 
 module STAND1
@@ -44,17 +44,18 @@ module STAND1
         (ents.grep(Sketchup::Group) + ents.grep(Sketchup::ComponentInstance)).each do |e|
           return if Planta.livre_estourou?(estado)
           next unless Planta.visivel?(e)
-          next if Planta.ignorada?(e)
-          next if CotasIso.descartar?(e)
           etr  = tr * e.transformation
           defn = e.definition
           bb   = defn.bounds
           next if bb.empty?
           pts = (0..7).map { |i| bb.corner(i).transform(etr) }
-          if fora_estrito?(pts, fr, area)                      # outro espaço do arquivo: nem abre
+          # outro espaço do arquivo (inclusive as pranchas do Mapa de Artes): não é lido e some da imagem
+          if fora_estrito?(pts, fr, area)
             fora << e if fora
             next
           end
+          next if Planta.ignorada?(e)
+          next if CotasIso.descartar?(e)
           us = []; vs = []
           pts.each { |q| u, v = Planta.proj(q, fr); us << u; vs << v }
           xs = pts.map(&:x); ys = pts.map(&:y); zs = pts.map(&:z)
@@ -66,7 +67,7 @@ module STAND1
                  umin: us.min, umax: us.max, vmin: vs.min, vmax: vs.max, eixos: eixos, l: l, s: s, h: h,
                  classe: CotasMotor.classe(l, s, h), grande: grande, pai: pai }
           nos << no
-          folha = !grande && (CotasIso.parede?(eixos) || CotasIso.piso?(eixos))
+          folha = !grande && CotasIso.parede?(eixos)          # o piso é aberto: pode ser feito de carpetes
           next if folha || (!grande && eixos.map { |v| Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) }.max < ABRE_MIN_M / 0.0254)
           filhos = e.is_a?(Sketchup::Group) ? e.entities : defn.entities
           varrer(filhos, etr, fr, area, estado, no, nos, fora)

@@ -171,24 +171,21 @@ module STAND1
           larg         = s[:resolution][:width] || 3840
           out_w, out_h = fit_resolution(s[:view], larg, s[:resolution][:height] || 2160)
 
-          # ISO e planta: a câmera é reenquadrada no desenho só para gravar e volta depois.
-          # ampliar: as cotas que o EVA desenha ficam FORA do quadro da cena; o quadro cresce um pouco antes de
-          # medir o desenho, senão as cotas saem cortadas na borda da imagem.
-          gravar_em = lambda do |destino, ampliar = false|
+          # ISO, planta e vista cotada: a câmera é reenquadrada só para gravar e volta depois. O ponto de
+          # partida é sempre o quadro da CENA SALVA; só as cotas do EVA podem aumentar a imagem.
+          gravar_em = lambda do |destino, com_cotas = false|
             w, h = out_w, out_h
-            cam_cena = corte_auto?(s, s[:view], ampliar) ? clonar_camera(s[:view].camera) : nil
+            cam_cena = corte_auto?(s, s[:view], com_cotas) ? clonar_camera(s[:view].camera) : nil
             begin
               if cam_cena
-                ampliar_quadro(s[:view], QUADRO_COM_COTAS) if ampliar
                 dims = begin
-                  enquadrar(s[:view], larg, s[:corte_pct])
+                  enquadrar_cena(s[:view], larg, s[:corte_pct], com_cotas ? CotasIso.caixa_cotas : nil)
                 rescue => e
                   s[:avisos] << "#{page.name}: corte automático falhou (#{e.message})."
                   nil
                 end
                 if dims
                   w, h = dims
-                  avisar_margens(s, page.name)
                 else
                   s[:view].camera = cam_cena
                   s[:avisos] << "#{page.name}: corte automático não aplicado (nada desenhado no quadro) — exportada como está."
@@ -329,9 +326,7 @@ module STAND1
       # desenho anda (sentido das linhas da imagem) e quanto vale um px no modelo, sem
       # depender de convenção do SketchUp.
       CORTE_PCT = 3.0
-      QUADRO_COM_COTAS = 1.6    # quanto o quadro da cena cresce para caber as cotas que ficam fora dele
       SONDA_W   = 1200
-      REFINOS   = 2             # rodadas de medição na resolução final (cada uma é uma imagem inteira)
 
       def self.corte_auto?(s, view, com_cotas = false)
         return false unless s[:corte]
@@ -388,13 +383,6 @@ module STAND1
         nil
       end
 
-      # Aumenta o quadro (altura da câmera paralela) mantendo centro e proporção.
-      def self.ampliar_quadro(view, fator)
-        c = view.camera
-        return if c.perspective? || fator <= 1.0
-        deslocar_camera(view, 0.0, 0.0, c.height * fator, cam_aspecto(view))
-      end
-
       # Desloca a câmera no plano da tela (unidades do modelo): du para a direita, dv para cima.
       def self.deslocar_camera(view, du, dv, altura = nil, aspecto = nil)
         c  = view.camera
@@ -407,114 +395,54 @@ module STAND1
         view.camera = n
       end
 
-      # Reenquadra a câmera no desenho e devolve [largura, altura] da imagem final (nil se
-      # não deu para medir: a cena sai como está).
-      def self.enquadrar(view, larg, pct)
-        @medida_corte = nil
+      # Enquadramento da imagem, sempre a partir da CENA SALVA:
+      #   1. mede o que a cena mostra (prévia pequena no quadro salvo, com as cotas do EVA escondidas) —
+      #      nada fora do quadro da cena entra na medida;
+      #   2. soma a caixa das cotas do EVA (calculada pela geometria delas, com folga para o texto), que
+      #      podem passar do quadro da cena e aumentar a imagem;
+      #   3. aplica a mesma margem nos quatro lados.
+      # Sem cotas, o quadro nunca passa do quadro da cena. Devolve [largura, altura] da imagem final ou
+      # nil (a cena sai como está).
+      def self.enquadrar_cena(view, larg, pct, cotas = nil)
         return nil unless defined?(Sketchup::ImageRep)
-        asp0 = cam_aspecto(view)
+        desenho = CotasIso.sem_cotas_visiveis { medir_desenho(view) }
+        alt = view.camera.height
+        meia_u = alt * cam_aspecto(view) / 2.0
+        limite = cotas ? nil : { u0: -meia_u, u1: meia_u, v0: -alt / 2.0, v1: alt / 2.0 }
+        q = CotasMotor.quadro(desenho, cotas, pct, limite)
+        return nil unless q
+        deslocar_camera(view, q[:du], q[:dv], q[:h], q[:w] / q[:h])
+        dims_finais(larg, q[:w] / q[:h])
+      end
+
+      # Caixa { u0:, u1:, v0:, v1: } do desenho visível no quadro atual, em unidades do modelo e relativa
+      # ao centro da câmera; nil se não há nada desenhado. Duas prévias pequenas: a segunda, com a câmera
+      # um pouco acima, mostra para que lado as linhas do arquivo andam e quanto vale um px.
+      def self.medir_desenho(view)
         a = sondar(view) or return nil
         alt0 = view.camera.height
         d = alt0 * 0.04
         deslocar_camera(view, 0.0, d)            # câmera sobe -> desenho desce na tela
         b = sondar(view)
         deslocar_camera(view, 0.0, -d)
-        return nil unless b
-
         livre = ->(c, r) { r > 0 && r < c[:h] - 1 }
         deltas = []
-        deltas << b[:r0] - a[:r0] if livre.call(a, a[:r0]) && livre.call(b, b[:r0])
-        deltas << b[:r1] - a[:r1] if livre.call(a, a[:r1]) && livre.call(b, b[:r1])
+        if b
+          deltas << b[:r0] - a[:r0] if livre.call(a, a[:r0]) && livre.call(b, b[:r0])
+          deltas << b[:r1] - a[:r1] if livre.call(a, a[:r1]) && livre.call(b, b[:r1])
+        end
         dr = deltas.max_by(&:abs) || 0
         de_cima = dr >= 0                         # linha 0 do arquivo = topo da imagem
         upp = dr.abs >= 2 ? d / dr.abs : alt0 / a[:h].to_f
-
         w = a[:w]; h = a[:h]
-        x0 = a[:x0]; x1 = a[:x1] + 1
         y0, y1 = de_cima ? [a[:r0], a[:r1] + 1] : [h - 1 - a[:r1], h - a[:r0]]
-        cw = x1 - x0; ch = y1 - y0
-        lado = [cw, ch].max / (1.0 - 2.0 * pct / 100.0)
-        m = lado * pct / 100.0
-        fx0 = [x0 - m, 0.0].max; fx1 = [x1 + m, w.to_f].min
-        fy0 = [y0 - m, 0.0].max; fy1 = [y1 + m, h.to_f].min
-        fw = fx1 - fx0; fh = fy1 - fy0
-        return nil if fw < 4 || fh < 4
-
-        du  = ((fx0 + fx1) / 2.0 - w / 2.0) * upp
-        dv  = (h / 2.0 - (fy0 + fy1) / 2.0) * upp
-        asp = fw / fh
-        deslocar_camera(view, du, dv, fh * upp, asp)
-
-        # Refina na resolução final (a prévia leve erra onde há texto e pontos de cota).
-        asp = refinar(view, larg, pct, de_cima, asp, du, dv, asp0 * alt0 / 2.0, alt0 / 2.0)
-        dims_finais(larg, asp)
-      end
-
-      # Margens medidas no último refinamento (% do lado maior da imagem): vão para o Registro quando
-      # saem do alvo — é o dado que mostra por que um corte não ficou com as quatro margens iguais.
-      def self.avisar_margens(s, nome)
-        m = @medida_corte
-        return unless m && m[:w] && m[:h]
-        lado = [m[:w], m[:h]].max.to_f
-        e = m[:x0] / lado * 100; d = (m[:w] - m[:x1]) / lado * 100
-        c = m[:y0] / lado * 100; b = (m[:h] - m[:y1]) / lado * 100
-        alvo = s[:corte_pct]
-        return if [e, d, c, b].all? { |v| (v - alvo).abs <= 1.5 }
-        s[:avisos] << format("%s: margens do corte fora do alvo (%.1f%%) — esq %.1f%%, dir %.1f%%, topo %.1f%%, base %.1f%% (%s).",
-                             nome, alvo, e, d, c, b, m[:estavel] ? 'estável' : 'não estabilizou')
+        { u0: (a[:x0] - w / 2.0) * upp, u1: (a[:x1] + 1 - w / 2.0) * upp,
+          v0: (h / 2.0 - y1) * upp, v1: (h / 2.0 - y0) * upp }
       end
 
       # A resolução escolhida vale para o lado maior (planta alta não vira uma tira gigante).
       def self.dims_finais(larg, asp)
         asp >= 1.0 ? limitar(larg.to_i, (larg.to_i / asp).round) : limitar((larg.to_i * asp).round, larg.to_i)
-      end
-
-      # Mede o desenho NA RESOLUÇÃO FINAL e ajusta centro e tamanho do quadro até as quatro
-      # margens ficarem iguais. Nunca passa do quadro original da cena.
-      # cx, cy: deslocamento já aplicado ao centro; qu, qv: meio quadro original (u, v).
-      def self.refinar(view, larg, pct, de_cima, asp, cx, cy, qu, qv)
-        alvo = pct / 100.0
-        REFINOS.times do
-          cam_h = view.camera.height
-          w, h  = dims_finais(larg, asp)
-          # Mede no quadro exato (texto e pontos de cota têm tamanho fixo em px: uma medida
-          # num quadro maior erraria). Só se o desenho encostar na borda — e então estaria
-          # cortado — mede de novo com folga.
-          pad = 1.0
-          c = nil
-          2.times do
-            deslocar_camera(view, 0.0, 0.0, cam_h * pad, asp)
-            c = sondar(view, w, h, false)       # sem antialias: a borda varia 1 px e a medição fica bem mais rápida
-            deslocar_camera(view, 0.0, 0.0, cam_h, asp)
-            break unless c
-            break unless c[:x0] <= 0 || c[:x1] >= w - 1 || c[:r0] <= 0 || c[:r1] >= h - 1
-            pad = 1.15
-          end
-          return asp unless c
-          @medida_corte = { w: w, h: h, x0: c[:x0], x1: c[:x1] + 1, y0: (de_cima ? c[:r0] : h - 1 - c[:r1]), y1: (de_cima ? c[:r1] + 1 : h - c[:r0]), estavel: false }
-          upp = cam_h * pad / h
-          y0 = de_cima ? c[:r0] : h - 1 - c[:r1]
-          y1 = de_cima ? c[:r1] + 1 : h - c[:r0]
-          x0 = c[:x0]; x1 = c[:x1] + 1
-          # desenho em unidades do modelo, relativo ao centro atual da câmera
-          u0 = (x0 - w / 2.0) * upp; u1 = (x1 - w / 2.0) * upp
-          v1 = (h / 2.0 - y0) * upp; v0 = (h / 2.0 - y1) * upp
-          lado = [u1 - u0, v1 - v0].max / (1.0 - 2.0 * alvo)
-          m = lado * alvo
-          fu0 = [u0 - m, -qu - cx].max; fu1 = [u1 + m, qu - cx].min
-          fv0 = [v0 - m, -qv - cy].max; fv1 = [v1 + m, qv - cy].min
-          return asp if fu1 - fu0 < 1e-6 || fv1 - fv0 < 1e-6
-          fw = fu1 - fu0; fh = fv1 - fv0
-          du = (fu0 + fu1) / 2.0; dv = (fv0 + fv1) / 2.0
-          cur_w = cam_h * asp
-          estavel = (fh - cam_h).abs < 0.004 * cam_h && (fw - cur_w).abs < 0.004 * cur_w &&
-                    du.abs < 0.004 * cur_w && dv.abs < 0.004 * cam_h
-          (@medida_corte[:estavel] = true) if estavel
-          break if estavel
-          deslocar_camera(view, du, dv, fh, fw / fh)
-          cx += du; cy += dv; asp = fw / fh
-        end
-        asp
       end
 
       def self.aplicar_camera(view, page)

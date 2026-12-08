@@ -8,9 +8,9 @@
 # Ideias:
 #   • a unidade de cota é a PEÇA (grupo/componente), classificada pela forma da caixa — os
 #     modelos reais quase não têm nomes nem tags;
-#   • cadeias em ESCADA: 1º nível = parciais pelas bordas das peças; 2º = total do piso;
-#     3º = total da estrutura (só quando passa do piso);
-#   • peças repetidas e pequenas (ripa, pilar, cadeira, acessório) não guiam cota;
+#   • cadeias em ESCADA: 1º nível = parciais pelas bordas das peças (e dos carpetes); 2º = total,
+#     que vai até a estrutura quando ela passa do piso (palco atrás do carpete);
+#   • séries repetidas e peças pequenas (cadeira, ripa, pilar, balcão repetido) não guiam cota;
 #   • cota manual que já mede o mesmo trecho não é repetida (comparação por POSIÇÃO).
 #
 # Unidades: polegadas (as do SketchUp). `M` converte metros em polegadas.
@@ -28,7 +28,7 @@ module STAND1
       CLASSE_COMP_M       = 1.0    # comprimento mínimo de parede/painel
       CLASSE_PAREDE_ALT_M = 1.8    # parede: tão alta quanto isto
       CLASSE_PILAR_LADO_M = 0.60   # pilar/ripa: seção pequena e alta
-      CLASSE_BALCAO_ALT_M = 1.3
+      CLASSE_BALCAO_ALT   = [0.9, 1.3].freeze   # balcão: entre 90 cm e 1,30 m (mesa e cadeira ficam abaixo)
 
       # l: maior lado horizontal, s: menor lado horizontal, h: altura (todos em polegadas).
       def self.classe(l, s, h)
@@ -39,46 +39,48 @@ module STAND1
         if sm <= CLASSE_FINA_M && lm >= CLASSE_COMP_M
           return hm >= CLASSE_PAREDE_ALT_M ? :parede : :painel
         end
-        return :palco if hm <= 0.9 && lm >= CLASSE_COMP_M && sm >= 0.8
-        return :balcao if hm <= CLASSE_BALCAO_ALT_M && lm >= 0.8
-        return :mobiliario if lm < 0.8
+        # palco: baixo e largo; entre 60 e 90 cm só quando é comprido (mesa de 75 cm não é palco)
+        return :palco if hm <= 0.9 && lm >= CLASSE_COMP_M && sm >= 0.8 && (hm <= 0.6 || lm >= 2.5)
+        return :balcao if hm >= CLASSE_BALCAO_ALT[0] && hm <= CLASSE_BALCAO_ALT[1] && lm >= 0.8
+        return :mobiliario if lm < 0.8 || hm < CLASSE_BALCAO_ALT[0]
         :estrutura
       end
 
-      # Classes que guiam as cotas parciais e entram no envelope da estrutura.
-      GUIAS = %i[parede painel palco balcao estrutura].freeze
-      PESO_CLASSE = { parede: 3.0, estrutura: 2.0, palco: 2.0, balcao: 1.5, painel: 1.0 }.freeze
+      # Classes que guiam as cotas parciais. :piso só guia quando é uma PARTE do piso (carpete de outra
+      # cor, tablado): as bordas dela dividem a cadeia.
+      GUIAS = %i[parede painel palco balcao estrutura piso].freeze
+      PESO_CLASSE = { piso: 3.0, parede: 3.0, estrutura: 2.0, palco: 2.0, balcao: 1.5, painel: 1.0 }.freeze
       PAINEL_ALT_MIN_M = 0.9       # painel mais baixo que isto (tapete, degrau fino) não guia
+      GUIA_MIN_FRACAO  = 0.10      # peça menor que 10% do lado do piso (nos dois sentidos) não guia
+      PISO_PARTE_MAX   = 0.9       # parte de piso com até 90% da área do piso; acima disso é o piso todo
 
-      def self.guia?(p)
+      def self.guia?(p, piso = nil)
         return false unless GUIAS.include?(p[:classe])
         return false if p[:classe] == :painel && p[:h] < PAINEL_ALT_MIN_M * M
+        return true unless piso
+        pw = piso[:umax] - piso[:umin]; ph = piso[:vmax] - piso[:vmin]
+        fu = pw > 0 ? (p[:umax] - p[:umin]) / pw : 1.0
+        fv = ph > 0 ? (p[:vmax] - p[:vmin]) / ph : 1.0
+        return false if [fu, fv].max < GUIA_MIN_FRACAO
+        return false if p[:classe] == :piso && fu * fv > PISO_PARTE_MAX
         true
       end
 
-      # Peças iguais (mesma classe e medidas ±1 cm) em quantidade >= 4 são uma série repetida
-      # (ripas, pilares): saem como guia — viram um bloco só, do primeiro ao último.
+      # Peças iguais (mesma classe e medidas ±1 cm) em quantidade >= 4 são uma SÉRIE: cadeiras, ripas,
+      # pilares, balcões repetidos. Série não guia cota (no detalhamento de referência, mobiliário e
+      # elementos repetidos ficam sem cota). Carpetes iguais lado a lado continuam guiando.
       REPETIDA_MIN = 4
 
-      def self.sem_repetidas(pecas)
+      def self.sem_series(pecas)
         grupos = pecas.group_by { |p| [p[:classe], (p[:l] / (0.01 * M)).round, (p[:s] / (0.01 * M)).round, (p[:h] / (0.01 * M)).round] }
-        out = []
-        grupos.each_value do |g|
-          if g.size >= REPETIDA_MIN && !%i[parede].include?(g[0][:classe])
-            out << g.first.merge(umin: g.map { |p| p[:umin] }.min, umax: g.map { |p| p[:umax] }.max,
-                                 vmin: g.map { |p| p[:vmin] }.min, vmax: g.map { |p| p[:vmax] }.max, serie: g.size)
-          else
-            out.concat(g)
-          end
-        end
-        out
+        grupos.values.flat_map { |g| g.size >= REPETIDA_MIN && !%i[piso parede].include?(g[0][:classe]) ? [] : g }
       end
 
       # ── Cadeia 1D ───────────────────────────────────────────────────────────────
       JUNTA_M = 0.10    # arestas a menos de 10 cm viram uma (e a menos de 10 cm da ponta, somem)
       SEG_MIN_M = 0.5   # trecho de cota mais curto que isto (ou 2,5% do lado) é fundido com o vizinho
       SEG_MIN_FRACAO = 0.025
-      ENV_MIN_M = 0.5   # total da estrutura só aparece se passar do piso por mais que isto (ou 3% do lado)
+      ENV_MIN_M = 0.5   # a estrutura só estende a cadeia se passar do piso por mais que isto (ou 3% do lado)
       ENV_MIN_FRACAO = 0.03
       MAX_DIV = 6       # no máximo 6 divisões por lado (a prancha não vira tabela)
 
@@ -106,8 +108,7 @@ module STAND1
           pts = [lo] + ds + [hi]
           i = (0...pts.size - 1).find { |k| pts[k + 1] - pts[k] < minimo && !(k.zero? && ds.empty?) }
           break unless i
-          a_, b_ = pts[i], pts[i + 1]
-          cand = [a_, b_].select { |x| ds.include?(x) }
+          cand = [pts[i], pts[i + 1]].select { |x| ds.include?(x) }
           break if cand.empty?
           ds.delete(cand.min_by { |x| peso.call(x) })
         end
@@ -115,35 +116,40 @@ module STAND1
       end
 
       # ── Plano das cotas (coordenadas da tela: u para a direita, v para cima) ─────
-      # piso: { umin:, umax:, vmin:, vmax: } do piso do estande (a base das totais).
+      # piso: { umin:, umax:, vmin:, vmax: } do piso do estande.
       # pecas: [{ classe:, umin:, umax:, vmin:, vmax:, l:, s:, h: }].
-      # Na vista frontal/lateral, piso = { umin:, umax:, vmin: (chão), vmax: (topo da estrutura) } e o
-      # mesmo plano dá as larguras (bordas em u) e as alturas (bordas em v). Devolve:
-      #   { cotas: [{ eixo: :h|:v, lado: :baixo|:esq, nivel: 1..3, de:, ate:, valor: }], area_m2: }
-      # eixo :h = cota na horizontal da tela (ao longo de u), posta abaixo; :v = vertical, posta à esquerda.
+      # Na vista frontal/lateral, piso = { umin:, umax:, vmin: (chão), vmax: (topo da estrutura) }.
+      #
+      # Por lado, UMA cadeia em escada: nível 1 = parciais pelas bordas das peças-guia; nível 2 = total.
+      # Quando a estrutura passa do piso de forma relevante (um palco de 3 m atrás do carpete), a cadeia
+      # vai até ela e a borda do piso vira uma divisão — sem um segundo total quase igual ao primeiro.
+      # Devolve { cotas: [{ eixo: :h|:v, lado:, nivel: 1|2, de:, ate:, valor: }], env:, area_m2: }.
       def self.planejar(piso, pecas, opts = {})
-        guias = sem_repetidas(pecas.select { |p| GUIAS.include?(p[:classe]) }).select { |p| guia?(p) }
-        env = envelope(piso, pecas.select { |p| guia?(p) })   # pilar e peça baixa não aumentam a estrutura
+        guias = sem_series(pecas).select { |p| guia?(p, piso) }
+        env = envelope(piso, guias.reject { |p| p[:classe] == :piso })
         cotas = []
+        base = piso.dup
         { h: [:umin, :umax], v: [:vmin, :vmax] }.each do |eixo, (k0, k1)|
           lado = eixo == :h ? :baixo : :esq
           a, b = piso[k0], piso[k1]
+          passa = [ENV_MIN_M * M, ENV_MIN_FRACAO * (b - a).abs].max
+          a2 = (a - env[k0]) > passa ? env[k0] : a
+          b2 = (env[k1] - b) > passa ? env[k1] : b
+          base[k0] = a2; base[k1] = b2
           cortes = []
           guias.each do |p|
             w = (p[:umax] - p[:umin]) * (p[:vmax] - p[:vmin]) * (PESO_CLASSE[p[:classe]] || 1.0)
             cortes << [p[k0], w] << [p[k1], w]
           end
-          ds = opts[:so_totais] ? [] : divisoes(a, b, cortes)
-          ([a] + ds + [b]).each_cons(2) { |x0, x1| cotas << { eixo: eixo, lado: lado, nivel: 1, de: x0, ate: x1, valor: (x1 - x0).abs } } unless ds.empty?
-          cotas << { eixo: eixo, lado: lado, nivel: 2, de: a, ate: b, valor: (b - a).abs }
-          # total da estrutura: só quando passa do piso de forma relevante (não por uma caixinha ou um pilar)
-          ea, eb = env[k0], env[k1]
-          passa = [SEG_MIN_M * M, ENV_MIN_M * M, ENV_MIN_FRACAO * (b - a).abs].max
-          if (a - ea) > passa || (eb - b) > passa
-            cotas << { eixo: eixo, lado: lado, nivel: 3, de: ea, ate: eb, valor: (eb - ea).abs }
-          end
+          grande = 1e30
+          cortes << [a, grande] if a2 != a          # a borda do piso entra na cadeia da estrutura
+          cortes << [b, grande] if b2 != b
+          ds = opts[:so_totais] ? [] : divisoes(a2, b2, cortes)
+          ([a2] + ds + [b2]).each_cons(2) { |x0, x1| cotas << { eixo: eixo, lado: lado, nivel: 1, de: x0, ate: x1, valor: (x1 - x0).abs } } unless ds.empty?
+          cotas << { eixo: eixo, lado: lado, nivel: ds.empty? ? 1 : 2, de: a2, ate: b2, valor: (b2 - a2).abs }
         end
-        { cotas: cotas, env: env, area_m2: ((piso[:umax] - piso[:umin]) / M) * ((piso[:vmax] - piso[:vmin]) / M) }
+        { cotas: cotas, env: envelope(base, guias.reject { |p| p[:classe] == :piso }),
+          area_m2: ((piso[:umax] - piso[:umin]) / M) * ((piso[:vmax] - piso[:vmin]) / M) }
       end
 
       # Envelope do piso somado às peças da estrutura.
@@ -154,6 +160,30 @@ module STAND1
           e[:vmin] = [e[:vmin], p[:vmin]].min; e[:vmax] = [e[:vmax], p[:vmax]].max
         end
         e
+      end
+
+      # ── Enquadramento final (puro) ───────────────────────────────────────────────
+      # desenho: caixa do que a CENA mostra (medida no quadro salvo); cotas: caixa das cotas desenhadas
+      # (com folga para o texto), ou nil. Caixas { u0:, u1:, v0:, v1: } em unidades do modelo, relativas
+      # ao centro da câmera. pct: margem em % do lado maior. limite: caixa que o quadro não pode passar
+      # (o quadro da cena, quando não há cotas), ou nil.
+      # Devolve { du:, dv:, w:, h: } — novo centro e tamanho do quadro — ou nil.
+      def self.quadro(desenho, cotas, pct, limite = nil)
+        c = [desenho, cotas].compact
+        return nil if c.empty?
+        u0 = c.map { |x| x[:u0] }.min; u1 = c.map { |x| x[:u1] }.max
+        v0 = c.map { |x| x[:v0] }.min; v1 = c.map { |x| x[:v1] }.max
+        return nil if u1 - u0 <= 0 || v1 - v0 <= 0
+        p = pct / 100.0
+        lado = [u1 - u0, v1 - v0].max / (1.0 - 2.0 * p)
+        m = lado * p
+        fu0 = u0 - m; fu1 = u1 + m; fv0 = v0 - m; fv1 = v1 + m
+        if limite
+          fu0 = [fu0, limite[:u0]].max; fu1 = [fu1, limite[:u1]].min
+          fv0 = [fv0, limite[:v0]].max; fv1 = [fv1, limite[:v1]].min
+        end
+        return nil if fu1 - fu0 <= 0 || fv1 - fv0 <= 0
+        { du: (fu0 + fu1) / 2.0, dv: (fv0 + fv1) / 2.0, w: fu1 - fu0, h: fv1 - fv0 }
       end
 
       # ── Posições 3D: converte as cotas da tela em { a:, b:, off:, valor: } ────────

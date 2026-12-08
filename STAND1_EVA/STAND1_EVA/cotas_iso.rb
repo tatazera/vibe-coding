@@ -43,10 +43,53 @@ module STAND1
       PISO_JUNTA_M    = 0.05                  # peças de piso no mesmo nível, lado a lado
 
       M = 1.0 / 0.0254                        # 1 m em polegadas
+      TEXTO_FRAC = 0.014                      # altura estimada do texto da cota: 1,4% da altura do quadro
+
+      # Cotas desenhadas na gravação atual e a caixa delas na tela (relativa ao centro da câmera, com
+      # folga para o texto). O exportador usa a caixa para aumentar a imagem só o necessário.
+      def self.caixa_cotas
+        @caixa
+      end
+
+      def self.zerar
+        @desenhadas = []
+        @caixa = nil
+      end
+
+      # Roda o bloco com as cotas do EVA escondidas (para medir o que a cena mostra sem elas).
+      def self.sem_cotas_visiveis
+        ds = (@desenhadas || []).select { |e| (e.valid? rescue true) }
+        ds.each { |e| (e.visible = false) rescue nil }
+        yield
+      ensure
+        ds.each { |e| (e.visible = true) rescue nil } if ds
+      end
+
+      # Soma à caixa das cotas a linha de cada cota (pontas + afastamento), na tela, com folga para o texto.
+      def self.registrar_caixa(lista, cam)
+        fr = Planta.frame(cam)
+        tu, tv = Planta.proj(cam.target, fr)
+        th = TEXTO_FRAC * cam.height
+        lista.each do |c|
+          pts = [c[:a], c[:b]].map { |q| [q[0] + c[:off][0], q[1] + c[:off][1], q[2] + c[:off][2]] }
+          uv = pts.map { |q| u, v = Planta.proj(Geom::Point3d.new(*q), fr); [u - tu, v - tv] }
+          du = (uv[1][0] - uv[0][0]).abs; dv = (uv[1][1] - uv[0][1]).abs
+          # texto deitado sobre cota horizontal; na vertical o texto fica de pé e ocupa a largura dele
+          pu, pv = if dv < 0.3 * du then [0.0, 1.0 * th]
+                   elsif du < 0.3 * dv then [2.4 * th, 0.6 * th]
+                   else [1.8 * th, 1.8 * th]
+                   end
+          b = { u0: uv.map(&:first).min - pu, u1: uv.map(&:first).max + pu,
+                v0: uv.map(&:last).min - pv, v1: uv.map(&:last).max + pv }
+          @caixa = @caixa ? { u0: [@caixa[:u0], b[:u0]].min, u1: [@caixa[:u1], b[:u1]].max,
+                              v0: [@caixa[:v0], b[:v0]].min, v1: [@caixa[:v1], b[:v1]].max } : b
+        end
+      end
 
       # Roda o bloco (a gravação da imagem) com as cotas desenhadas; desfaz tudo no fim.
       def self.com_cotas(model, view, avisos, nome, niveis = false)
         model.start_operation('EVA cotas ISO', true)
+        zerar
         cor_antes = aplicar_cor(model)
         begin
           begin
@@ -172,7 +215,9 @@ module STAND1
       # mn, mx: cantos do envelope [x, y, z] em polegadas. d: direção do olhar [x, y, z].
       # u_de: lambda [x, y, z] -> posição horizontal na tela (esquerda < direita).
       # Devolve { larg:, prof:, alt: } com { a:, b:, off: } ([x,y,z] e vetor de afastamento).
-      def self.posicoes(mn, mx, d, u_de, alt_z = nil)
+      # env_xy: [[xmin, ymin], [xmax, ymax]] do envelope de tudo (a cota de altura sobe na quina dele mais
+      # à esquerda da imagem e é afastada para fora: fica fora da silhueta e não some atrás das peças).
+      def self.posicoes(mn, mx, d, u_de, alt_z = nil, env_xy = nil)
         off_m  = [[[mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]].max / M * OFFSET_FRACAO, OFFSET_MIN_M].max, OFFSET_MAX_M].min
         off    = off_m * M
         z0     = mn[2]
@@ -187,9 +232,11 @@ module STAND1
         ay = fy == mn[1] ? mx[1] : mn[1]
 
         # quina mais à esquerda da imagem: onde sobe a cota de altura
-        lx, ly = cantos.min_by { |x, y| u_de.call([x, y, z0]) }
-        lox = lx == mn[0] ? -1.0 : 1.0
-        loy = ly == mn[1] ? -1.0 : 1.0
+        emn, emx = env_xy || [[mn[0], mn[1]], [mx[0], mx[1]]]
+        ecantos = [[emn[0], emn[1]], [emx[0], emn[1]], [emx[0], emx[1]], [emn[0], emx[1]]]
+        lx, ly = ecantos.min_by { |x, y| u_de.call([x, y, z0]) }
+        lox = lx == emn[0] ? -1.0 : 1.0
+        loy = ly == emn[1] ? -1.0 : 1.0
         # afasta pelo eixo que leva mais para a esquerda da imagem
         ux = u_de.call([lx + lox * off, ly, z0]) - u_de.call([lx, ly, z0])
         uy = u_de.call([lx, ly + loy * off, z0]) - u_de.call([lx, ly, z0])
@@ -219,6 +266,7 @@ module STAND1
       # tipo: :planta ou :vista (Planta.tipo_camera).
       def self.com_cotas_2d(model, view, avisos, nome, tipo, op = true)
         model.start_operation('EVA cotas', true) if op
+        zerar
         cor_antes = aplicar_cor(model)
         begin
           begin
@@ -273,25 +321,29 @@ module STAND1
                            [fr[:rx], fr[:ry], fr[:rz]], [fr[:ux], fr[:uy], fr[:uz]], step)
         lista = sem_duplicadas(model, lista, avisos, nome, proj,
                                { min: [plano[:env][:umin], plano[:env][:vmin]], max: [plano[:env][:umax], plano[:env][:vmax]] })
-        desenhar(model.entities, lista)
+        desenhar(model.entities, lista, cam)
         if tipo == :planta
           ents = model.entities
           txt = ents.add_text("ÁREA #{CM.texto_area(plano[:area_m2])}", Geom::Point3d.new(*ref))
           (txt.leader_type = Sketchup::Text::LEADER_NONE) rescue nil
           (txt.height = [0.25 * M, cam.height * 0.035].max) rescue nil
           (txt.set_attribute(Planta::ATTR, 'cotas_iso', '1')) rescue nil
+          (@desenhadas ||= []) << txt
         end
         plano
       end
 
-      def self.desenhar(ents, lista)
+      def self.desenhar(ents, lista, cam = nil)
+        @desenhadas ||= []
         lista.each do |c|
           a = Geom::Point3d.new(*c[:a]); b = Geom::Point3d.new(*c[:b])
           dim = ents.add_dimension_linear(a, b, Geom::Vector3d.new(*c[:off]))
           (dim.text = texto_cota(c[:valor])) rescue nil
           estilo(dim)
           (dim.set_attribute(Planta::ATTR, 'cotas_iso', '1')) rescue nil
+          @desenhadas << dim
         end
+        registrar_caixa(lista, cam) if cam
       end
 
       PECA_CONJUNTO = 0.8    # peça que cobre 80% do piso na largura (e na profundidade, na planta) é um conjunto: abre
@@ -303,15 +355,16 @@ module STAND1
         pw = piso2[:umax] - piso2[:umin]
         ph = piso2[:vmax] - piso2[:vmin]
         conjunto = lambda do |n|
-          n[:classe] == :estrutura && (n[:umax] - n[:umin]) >= PECA_CONJUNTO * pw &&
+          %i[estrutura piso].include?(n[:classe]) && (n[:umax] - n[:umin]) >= PECA_CONJUNTO * pw &&
             (tipo == :vista || (n[:vmax] - n[:vmin]) >= PECA_CONJUNTO * ph)
         end
         out = []
         nos.each do |n|
           next if n[:umax] < piso2[:umin] || n[:umin] > piso2[:umax]               # fora do piso na largura
           next if tipo == :planta && (n[:vmax] < piso2[:vmin] || n[:vmin] > piso2[:vmax])
-          next if conjunto.call(n)
-          next unless LeituraNos.so_sob?(n) { |a| conjunto.call(a) }
+          next if n[:grande]
+          next if conjunto.call(n) && n[:classe] == :estrutura
+          next unless LeituraNos.so_sob?(n) { |a| a[:grande] || conjunto.call(a) }
           out << { classe: n[:classe], umin: n[:umin], umax: n[:umax], vmin: n[:vmin], vmax: n[:vmax], l: n[:l], s: n[:s], h: n[:h] }
         end
         out
@@ -355,8 +408,9 @@ module STAND1
         alt = alturas(nos)
         alt_z = alt ? [alt[:zmin], alt[:zmax]] : nil
         avisos << "#{nome}: nenhuma parede/testeira achada no quadro — a altura da ISO é o topo de tudo que está nele." unless alt
+        env_xy = [[[mn.x, box[:min].x].min, [mn.y, box[:min].y].min], [[mx.x, box[:max].x].max, [mx.y, box[:max].y].max]]
         pos = posicoes([mn.x, mn.y, mn.z], [mx.x, mx.y, mx.z], [d.x, d.y, d.z],
-                       ->(p) { Planta.proj(Geom::Point3d.new(*p), fr)[0] }, alt_z)
+                       ->(p) { Planta.proj(Geom::Point3d.new(*p), fr)[0] }, alt_z, env_xy)
 
         ents = model.entities
         lista = pos.values
@@ -370,9 +424,10 @@ module STAND1
             end
           end
         end
-        lista = sem_duplicadas(model, lista, avisos, nome, nil,
-                               { min: [mn.x, mn.y, [mn.z, alt_z ? alt_z[0] : mn.z].min], max: [mx.x, mx.y, [mx.z, alt_z ? alt_z[1] : mx.z].max] })
-        desenhar(ents, lista)
+        # na ISO só some a automática que repete o MESMO trecho de uma manual (a manual pode estar escondida
+        # atrás do estande; a altura é a cota mais importante da ISO e não pode sumir por engano)
+        lista = sem_duplicadas(model, lista, avisos, nome, nil, nil)
+        desenhar(ents, lista, cam)
         pos
       end
 

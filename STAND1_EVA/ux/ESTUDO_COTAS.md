@@ -124,3 +124,13 @@ segurança para modelo pesado. Planta, vista, ISO e a futura prévia (fase 2) co
 - A planta deixou de gerar duas imagens (limpa e cotada): uma só, uma medição só.
 - Leitura de peças e de cotas manuais usam `grep` por tipo (não passam faces e arestas pelo Ruby) e
   cada definição de componente é lida uma vez.
+
+## Correções após o segundo teste real
+
+| Sintoma | Causa | Correção |
+|---|---|---|
+| ISO diferente da cena salva, com pranchas de arte e outros ambientes | as pranchas (KV/Mapa de Artes) eram descartadas pela leitura **antes** do teste "fora do quadro", então nunca eram escondidas; e o recorte por pixels enquadrava tudo que aparecia no quadro ampliado | o teste "fora do quadro" vem antes de qualquer filtro; o enquadramento agora mede o desenho **na câmera salva** (com as cotas escondidas) e só soma a caixa calculada das cotas do EVA — nada além disso aumenta a imagem |
+| faltou a cota de altura da ISO | ficava na quina do piso mais perto da câmera, escondida pela estrutura, e podia cair na comparação de duplicatas | sobe na quina do envelope mais à esquerda da imagem, afastada para fora; duplicata na ISO só no mesmo trecho exato |
+| parcial de 9,20 m e trechos estranhos | cadeiras/mesas (até 0,9 m) liam como balcão ou palco; séries repetidas guiavam | balcão só entre 0,90 e 1,30 m; mesa e cadeira são mobiliário; série de 4+ peças iguais não guia |
+| dois totais quase iguais | o total da estrutura ia num 3º nível | um total por lado; quando o palco passa do piso, a cadeia vai até ele e a borda do piso vira divisão |
+| carpetes não apareciam na cadeia | o piso não era aberto na leitura | o piso é aberto; parte de piso (≤ 90% da área) guia a cadeia |
