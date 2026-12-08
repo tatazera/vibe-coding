@@ -15,7 +15,7 @@
     tema: 'dark', dicas: true, sb: false, log: false, logTab: 'pend', ren: false, novo: false, conf: false,
     ks: null, projeto: '', versao: '', upd: null,
     act: { run: false, txt: '', pct: 0 }, hist: [], pend: null,
-    pasta: '', larg: 3840, cotas: true, cotasP: true, niveis: false, expo: null, fila: [],
+    pasta: '', larg: 3840, cotas: true, cotasP: true, niveis: true, expo: null, fila: [],
     fundo: 'white', corte: true, cortePct: 3, ia: false, linhas: 'finas',
     pl: null, plMsg: null, tomada: false
   };

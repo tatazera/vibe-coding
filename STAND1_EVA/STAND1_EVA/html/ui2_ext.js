@@ -433,7 +433,7 @@
     var lista = total
       ? M.amb.filter(function (z) { return varios || pecasDe(z.id).length; }).map(function (z) { return grupoHtml(z, pecasDe(z.id), varios); }).join('')
       : '<div class="empty" style="padding:28px 0">' + I('image') + '<b>Nenhuma peça adicionada</b></div>';
-    function tg(id, rotulo, on) { return '<label class="exp-t"><span>' + rotulo + '</span>' + sw(id, on) + '</label>'; }
+    function tg(id, rotulo, on, dica) { return '<label class="exp-t" title="' + esc(dica || '') + '"><span>' + rotulo + '</span>' + sw(id, on) + '</label>'; }
     return '<div class="stack">' + bannerRev() + desfazer +
       '<section class="card"><div class="card-h"><h3>Adicionar peça</h3></div><div class="card-b" id="mpCapBox">' + capHtml() + '</div></section>' +
       '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-weight:600">' + total + ' ' + (total === 1 ? 'peça' : 'peças') +
@@ -442,8 +442,7 @@
       '<button class="btn ghost sm" data-x="mp-novoamb">＋ Novo ambiente</button>' +
       '<button class="btn ghost sm" data-x="mp-atualizar">' + I('refresh') + 'Atualizar do modelo</button></div>' +
       lista +
-      '<section class="card mp-foot"><div class="mp-foot-t">' + tg('mpCenas', 'Cena 16:9', M.cenas) + tg('mpDest', 'Destacar alterações', M.destaque) + tg('mpEtiq', 'Etiquetas', M.etiquetas) +
-      '<button class="btn ghost sm" data-x="mp-editnomes">✎ Nomes rápidos</button></div>' +
+      '<section class="card mp-foot"><div class="mp-foot-t">' + tg('mpCenas', 'Cena 16:9', M.cenas, 'Cria ou atualiza no SketchUp uma cena 16:9 que enquadra a prancha de cada ambiente') + tg('mpDest', 'Destacar alterações', M.destaque, 'Marca em vermelho, na prancha, as peças novas ou alteradas desde a última revisão emitida') + tg('mpEtiq', 'Etiquetas', M.etiquetas, 'Escreve nome e quantidade embaixo de cada peça na prancha') + '</div>' +
       '<div class="mp-foot-b"><button class="btn pri" data-x="mp-gerar-todos"' + (M.ocupado || !comPecas ? ' disabled' : '') + '>Gerar mapa</button>' +
       '<button class="btn" data-x="mp-pdf"' + (M.ocupado || !comPecas ? ' disabled' : '') + '>PDF</button>' +
       (M.ocupado ? '<button class="btn ghost" data-x="mp-cancelar">✕ Cancelar</button>' : '') + '</div></section></div>';

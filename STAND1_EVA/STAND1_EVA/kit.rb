@@ -222,7 +222,7 @@ module STAND1
           resolution: { width: larg, height: (larg * 9 / 16) }, background: fundo,
           planta: Planta.cfg_projeto(model).merge('dxf' => false), corte: cfg['corte'] != false,
           corte_pct: (pct > 0 || cfg.key?('corte_pct') ? pct : nil),
-          cotas_iso: cfg['cotas'] != false, cotas_planta: cfg['cotas_planta'] != false, cotas_niveis: cfg['cotas_niveis'] == true,
+          cotas_iso: cfg['cotas'] != false, cotas_planta: cfg['cotas_planta'] != false, cotas_niveis: cfg['cotas_niveis'] != false,
           sem_cotas: plano[:sem_cotas],
           ia: cfg['ia'] == true, linhas: (cfg['linhas'] == 'sem' ? 'sem' : 'finas'),
           avisos_kit: plano[:avisos], arquivos: plano[:arquivos] }.reject { |_, v| v.nil? }
