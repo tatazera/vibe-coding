@@ -1,8 +1,12 @@
 {
-    "versao": "2.9.1",
-    "rbz": "https://raw.githubusercontent.com/tatazera/vibe-coding/main/STAND1_EVA/STAND1_EVA_v2.9.1.rbz",
-    "notas": "Mapa de Artes: nome de cada ambiente em destaque, sem Nomes rápidos no rodapé e dicas nos interruptores. ISO: cotas parciais de altura ligadas por padrão.",
+    "versao": "2.9.2",
+    "rbz": "https://raw.githubusercontent.com/tatazera/vibe-coding/main/STAND1_EVA/STAND1_EVA_v2.9.2.rbz",
+    "notas": "Cotas: bistrô, jardineira e outras peças de mobiliário deixam de gerar divisões nas cotas parciais; leitura mais leve em modelos com folhagem.",
     "historico": [
+        {
+            "versao": "2.9.2",
+            "notas": "Cotas: balcão agora exige 1,4 m de comprimento; bistrô, jardineira e pedestal contam como mobiliário e não guiam cota. Mobiliário não é aberto na leitura (jardineiras têm dezenas de grupos de folhagem)."
+        },
         {
             "versao": "2.9.1",
             "notas": "Mapa de Artes: faixa de destaque para o nome de cada ambiente; botão Nomes rápidos removido do rodapé; dicas nos interruptores Cena 16:9, Destacar alterações e Etiquetas. ISO: cotas parciais de altura (níveis) ligadas por padrão."
