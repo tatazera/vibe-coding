@@ -92,7 +92,8 @@ existentes no modelo. Só leitura.
 - `cotas_iso.rb`: planta e vista frontal/lateral usam o mesmo motor (`com_cotas_2d`); a ISO usa a
   comparação por posição. As cotas continuam nativas e temporárias (operação desfeita), então herdam
   fonte e tamanho do SketchUp de cada usuário.
-- `exporter.rb`: a vista paralela horizontal também sai com a versão " - cotas".
+- `exporter.rb`: uma imagem só por cena. Com o Detalhamento ligado, a planta, a vista e a ISO saem cotadas
+  (sem arquivo extra); desligado, saem limpas. A vista paralela horizontal também recebe o corte automático.
 - Fica para as fases 2 e 3: prévia em Overlay, diagnóstico das cotas manuais, "Sempre/Nunca cotar" por
   peça, cadeias nos lados de cima e direita, carpetes de cor diferente como guia, amarração interna.
 
@@ -102,3 +103,16 @@ Antes cada tipo de cota percorria o modelo por conta própria (ISO: 3 varreduras
 uma leitura só por cena: só entra o que está no quadro e visível na cena; peça fora do quadro nem é
 aberta (basta a caixa); piso e parede são folhas; peça menor que 0,8 m não é aberta; limite de
 segurança para modelo pesado. Planta, vista, ISO e a futura prévia (fase 2) consomem a mesma lista.
+
+## Correções após o primeiro teste real
+
+- **Duas imagens da planta (limpa e cotada):** removido; sai uma só, conforme o Detalhamento.
+- **ISO com ambientes vizinhos:** com cotas o quadro cresce 60%; agora o que está fora do quadro da cena
+  (grupos, cotas e textos de outros ambientes) é ocultado dentro da operação desfeita, então o corte
+  automático não enquadra os vizinhos.
+- **Totais quase iguais (36,00 e 36,60):** o total da estrutura só aparece se passar do piso por mais de
+  0,5 m (ou 3% do lado); pilar e peça baixa não contam para a estrutura.
+- **Parciais minúsculas (0,56 m em 36 m):** trecho menor que 0,5 m (ou 2,5% do lado) é fundido.
+- **Texto atropelando as linhas:** o passo entre níveis tem mínimo de 2,8% da altura do quadro (o texto da
+  cota tem tamanho fixo na imagem).
+- **Margens do corte:** o Registro agora diz as quatro margens medidas quando saem do alvo.

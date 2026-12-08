@@ -208,6 +208,7 @@ module STAND1
       # do quadro são projetadas na tela, classificadas pela forma e viram cadeias em escada
       # (parciais, total do piso e, se passar do piso, total da estrutura) embaixo e à esquerda.
       CM = CotasMotor
+      PASSO_QUADRO = 0.028    # passo mínimo entre níveis de cota: 2,8% da altura do quadro
 
       def self.texto_cota(polegadas)
         CM.texto(polegadas)
@@ -237,8 +238,10 @@ module STAND1
         area = Planta.area_visivel(cam, view)
         return nil unless area
         fr = Planta.frame(cam)
-        nos = LeituraNos.ler(model, view, avisos, nome)
+        fora = []
+        nos = LeituraNos.ler(model, view, avisos, nome, fora)
         return nil unless nos
+        LeituraNos.ocultar(fora)
         pi = piso(nos)
         unless pi
           avisos << "#{nome}: cotas ignoradas (piso do estande não encontrado no quadro da cena)."
@@ -262,6 +265,8 @@ module STAND1
         plano = CM.planejar(base, pecas)
         lado  = [plano[:env][:umax] - plano[:env][:umin], plano[:env][:vmax] - plano[:env][:vmin]].max
         step  = [[lado / M * OFFSET_FRACAO, OFFSET_MIN_M].max, OFFSET_MAX_M].min * M * 0.5
+        # o texto da cota tem tamanho fixo na imagem: o passo entre níveis acompanha o quadro, não só a peça
+        step  = [step, PASSO_QUADRO * cam.height].max if cam.respond_to?(:height)
         ref   = [(pi[:min][0] + pi[:max][0]) / 2.0, (pi[:min][1] + pi[:max][1]) / 2.0, pi[:z]]
         uref, vref = proj.call(ref)
         lista = CM.para_3d(plano[:cotas], plano[:env], ref, uref, vref,
@@ -326,7 +331,9 @@ module STAND1
       # ── Desenho ───────────────────────────────────────────────────────────────
 
       def self.construir(model, view, avisos, nome, niveis = false)
-        nos = LeituraNos.ler(model, view, avisos, nome)
+        fora = []
+        nos = LeituraNos.ler(model, view, avisos, nome, fora)
+        LeituraNos.ocultar(fora) if nos
         box = nos && envoltoria(nos)
         unless box
           avisos << "#{nome}: cotas da ISO ignoradas (nenhum estande encontrado no quadro da cena)."

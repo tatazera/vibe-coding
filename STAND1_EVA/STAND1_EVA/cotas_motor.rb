@@ -76,6 +76,10 @@ module STAND1
 
       # ── Cadeia 1D ───────────────────────────────────────────────────────────────
       JUNTA_M = 0.10    # arestas a menos de 10 cm viram uma (e a menos de 10 cm da ponta, somem)
+      SEG_MIN_M = 0.5   # trecho de cota mais curto que isto (ou 2,5% do lado) é fundido com o vizinho
+      SEG_MIN_FRACAO = 0.025
+      ENV_MIN_M = 0.5   # total da estrutura só aparece se passar do piso por mais que isto (ou 3% do lado)
+      ENV_MIN_FRACAO = 0.03
       MAX_DIV = 6       # no máximo 6 divisões por lado (a prancha não vira tabela)
 
       # a, b: pontas do lado. cortes: [[posição, peso]]. Devolve as posições intermediárias, em ordem.
@@ -89,7 +93,25 @@ module STAND1
           esc << x
           break if esc.size >= max
         end
-        esc.sort
+        sem_trechos_curtos(a, b, esc.sort, cortes)
+      end
+
+      # Tira as divisões que deixam trecho curtinho (o texto da cota não cabe e atropela o vizinho).
+      def self.sem_trechos_curtos(a, b, ds, cortes)
+        lo, hi = [a, b].min, [a, b].max
+        minimo = [SEG_MIN_M * M, SEG_MIN_FRACAO * (hi - lo)].max
+        peso = ->(x) { (cortes.select { |y, _w| (y - x).abs < 1e-6 }.map { |_y, w| w }.max || 0.0) }
+        ds = ds.dup
+        loop do
+          pts = [lo] + ds + [hi]
+          i = (0...pts.size - 1).find { |k| pts[k + 1] - pts[k] < minimo && !(k.zero? && ds.empty?) }
+          break unless i
+          a_, b_ = pts[i], pts[i + 1]
+          cand = [a_, b_].select { |x| ds.include?(x) }
+          break if cand.empty?
+          ds.delete(cand.min_by { |x| peso.call(x) })
+        end
+        ds
       end
 
       # ── Plano das cotas (coordenadas da tela: u para a direita, v para cima) ─────
@@ -101,7 +123,7 @@ module STAND1
       # eixo :h = cota na horizontal da tela (ao longo de u), posta abaixo; :v = vertical, posta à esquerda.
       def self.planejar(piso, pecas, opts = {})
         guias = sem_repetidas(pecas.select { |p| GUIAS.include?(p[:classe]) }).select { |p| guia?(p) }
-        env = envelope(piso, pecas.select { |p| GUIAS.include?(p[:classe]) || p[:classe] == :pilar })
+        env = envelope(piso, pecas.select { |p| guia?(p) })   # pilar e peça baixa não aumentam a estrutura
         cotas = []
         { h: [:umin, :umax], v: [:vmin, :vmax] }.each do |eixo, (k0, k1)|
           lado = eixo == :h ? :baixo : :esq
@@ -114,9 +136,10 @@ module STAND1
           ds = opts[:so_totais] ? [] : divisoes(a, b, cortes)
           ([a] + ds + [b]).each_cons(2) { |x0, x1| cotas << { eixo: eixo, lado: lado, nivel: 1, de: x0, ate: x1, valor: (x1 - x0).abs } } unless ds.empty?
           cotas << { eixo: eixo, lado: lado, nivel: 2, de: a, ate: b, valor: (b - a).abs }
-          # total da estrutura: só quando passa do piso (mais de 5 cm de um lado ou do outro)
+          # total da estrutura: só quando passa do piso de forma relevante (não por uma caixinha ou um pilar)
           ea, eb = env[k0], env[k1]
-          if (ea - a).abs > 0.05 * M || (eb - b).abs > 0.05 * M
+          passa = [SEG_MIN_M * M, ENV_MIN_M * M, ENV_MIN_FRACAO * (b - a).abs].max
+          if (a - ea) > passa || (eb - b) > passa
             cotas << { eixo: eixo, lado: lado, nivel: 3, de: ea, ate: eb, valor: (eb - ea).abs }
           end
         end

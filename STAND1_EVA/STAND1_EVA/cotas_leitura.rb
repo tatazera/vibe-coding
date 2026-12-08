@@ -21,22 +21,26 @@ module STAND1
       # Devolve a lista de nós, ou nil quando a câmera não dá um quadro. Cada nó:
       #   { pts:, xmin:, xmax:, ymin:, ymax:, zmin:, zmax:, umin:, umax:, vmin:, vmax:,
       #     eixos:, l:, s:, h:, classe:, grande:, pai: }   (medidas em polegadas, mundo)
-      def self.ler(model, view, avisos, nome)
+      def self.ler(model, view, avisos, nome, fora = nil)
         cam  = view.camera
         area = Planta.area_visivel(cam, view)
         return nil unless area
         fr     = Planta.frame(cam)
         estado = Planta.novo_estado
         nos    = []
-        varrer(model.entities, Geom::Transformation.new, fr, area, estado, nil, nos)
+        varrer(model.entities, Geom::Transformation.new, fr, area, estado, nil, nos, fora)
         avisos << "#{nome}: modelo muito pesado — leitura interrompida (as cotas podem estar incompletas)." if estado[:estourou]
         nos
       end
 
-      def self.varrer(ents, tr, fr, area, estado, pai, nos)
+      def self.varrer(ents, tr, fr, area, estado, pai, nos, fora)
         aw = area[:umax] - area[:umin]
         ah = area[:vmax] - area[:vmin]
         ents.each do |e|
+          if e.is_a?(Sketchup::DimensionLinear) || e.is_a?(Sketchup::Text)
+            fora << e if fora && fora_estrito?(pontos_de(e, tr), fr, area)      # cota/texto de outro ambiente
+            next
+          end
           next unless e.is_a?(Sketchup::Group) || e.is_a?(Sketchup::ComponentInstance)
           return if Planta.livre_estourou?(estado)
           next unless Planta.visivel?(e)
@@ -47,7 +51,10 @@ module STAND1
           bb   = defn.bounds
           next if bb.empty?
           pts = (0..7).map { |i| bb.corner(i).transform(etr) }
-          next if Planta.fora_do_quadro?(pts, fr, area)        # outro espaço do arquivo: nem abre
+          if fora_estrito?(pts, fr, area)                      # outro espaço do arquivo: nem abre
+            fora << e if fora
+            next
+          end
           us = []; vs = []
           pts.each { |q| u, v = Planta.proj(q, fr); us << u; vs << v }
           xs = pts.map(&:x); ys = pts.map(&:y); zs = pts.map(&:z)
@@ -62,8 +69,35 @@ module STAND1
           folha = !grande && (CotasIso.parede?(eixos) || CotasIso.piso?(eixos))
           next if folha || (!grande && eixos.map { |v| Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) }.max < ABRE_MIN_M / 0.0254)
           filhos = e.is_a?(Sketchup::Group) ? e.entities : defn.entities
-          varrer(filhos, etr, fr, area, estado, no, nos)
+          varrer(filhos, etr, fr, area, estado, no, nos, fora)
         end
+      end
+
+      # Toda a caixa está fora do quadro da cena (sem folga)?
+      def self.fora_estrito?(pts, fr, area)
+        return false if pts.nil? || pts.empty?
+        us = []; vs = []
+        pts.each { |q| u, v = Planta.proj(q, fr); us << u; vs << v }
+        us.max < area[:umin] || us.min > area[:umax] || vs.max < area[:vmin] || vs.min > area[:vmax]
+      end
+
+      # Pontos do mundo de uma cota linear ou de um texto.
+      def self.pontos_de(e, tr)
+        if e.is_a?(Sketchup::DimensionLinear)
+          a = e.start; b = e.end
+          a = a[1] if a.is_a?(Array); b = b[1] if b.is_a?(Array)
+          [a, b].compact.map { |q| q.transform(tr) }
+        else
+          [e.point.transform(tr)]
+        end
+      rescue
+        []
+      end
+
+      # Esconde o que ficou fora do quadro (só dentro de uma operação que será desfeita): com as cotas
+      # o quadro cresce para caber o texto, e sem isso entram na imagem os ambientes vizinhos.
+      def self.ocultar(fora)
+        fora.each { |e| (e.visible = false) rescue nil }
       end
 
       # true quando todos os ancestrais do nó passam no teste do bloco (conjuntos "transparentes").

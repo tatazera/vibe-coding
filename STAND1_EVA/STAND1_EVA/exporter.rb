@@ -176,7 +176,7 @@ module STAND1
           # medir o desenho, senão as cotas saem cortadas na borda da imagem.
           gravar_em = lambda do |destino, ampliar = false|
             w, h = out_w, out_h
-            cam_cena = corte_auto?(s, s[:view]) ? clonar_camera(s[:view].camera) : nil
+            cam_cena = corte_auto?(s, s[:view], ampliar) ? clonar_camera(s[:view].camera) : nil
             begin
               if cam_cena
                 ampliar_quadro(s[:view], QUADRO_COM_COTAS) if ampliar
@@ -188,6 +188,7 @@ module STAND1
                 end
                 if dims
                   w, h = dims
+                  avisar_margens(s, page.name)
                 else
                   s[:view].camera = cam_cena
                   s[:avisos] << "#{page.name}: corte automático não aplicado (nada desenhado no quadro) — exportada como está."
@@ -202,26 +203,21 @@ module STAND1
               s[:view].camera = cam_cena if cam_cena
             end
           end
-          # ISO com o liga/desliga das cotas: sai UMA imagem — com as cotas do estande (mesmo enquadramento) ou limpa.
+          # Uma imagem só por cena: com o Detalhamento ligado ela sai COTADA (ISO, planta ou vista), com ele
+          # desligado sai limpa. Nada de arquivo extra.
           detalhar = !(s[:sem_cotas] || []).include?(page.name)   # conjunto com o detalhamento desligado
-          iso_cotada = detalhar && s[:cotas_iso] && Planta.tipo_camera(s[:view].camera)[:tipo] == :iso
-          gravar = if iso_cotada
+          tipo_cota = Planta.tipo_camera(s[:view].camera)[:tipo]
+          # planta com overlay: as cotas entram na operação dele (desfeita ao final); sem, abrem a sua
+          tem_op = tipo_cota == :planta && Planta.cfg_ativa?(s[:planta])
+          gravar = if detalhar && s[:cotas_iso] && tipo_cota == :iso
                      lambda { CotasIso.com_cotas(s[:model], s[:view], s[:avisos], page.name, s[:cotas_niveis]) { gravar_em.call(path, true) } }
+                   elsif detalhar && s[:cotas_planta] && [:planta, :vista].include?(tipo_cota)
+                     lambda { CotasIso.com_cotas_2d(s[:model], s[:view], s[:avisos], page.name, tipo_cota, !tem_op) { gravar_em.call(path, true) } }
                    else
                      lambda { gravar_em.call(path) }
                    end
           planta_na_cena(s, page, gravar)
           s[:exported] << page.name
-          # Planta e vista frontal/lateral: além da limpa, a versão cotada (cadeias em escada, área na planta)
-          tipo_cota = Planta.tipo_camera(s[:view].camera)[:tipo]
-          if detalhar && s[:cotas_planta] && [:planta, :vista].include?(tipo_cota)
-            # com overlay (só na planta), as cotas entram na operação dele (desfeita ao final); sem, abrem a sua
-            tem_op = tipo_cota == :planta && Planta.cfg_ativa?(s[:planta])
-            planta_na_cena(s, page, lambda {
-              CotasIso.com_cotas_2d(s[:model], s[:view], s[:avisos], page.name, tipo_cota, !tem_op) { gravar_em.call(caminho_cotas(path), true) }
-            }, false)
-            s[:exported] << "#{page.name} (cotas)"
-          end
         rescue => e
           erro = e.message
           s[:failed] << { name: page.name, error: e.message }
@@ -271,11 +267,6 @@ module STAND1
       # dele (o formato segue a extensão: .jpg sai JPEG). Com várias cenas cada
       # uma grava com o próprio nome — um arquivo só não comporta várias cenas.
       # NOME.png -> NOME - cotas.png
-      def self.caminho_cotas(path)
-        ext = File.extname(path)
-        "#{path[0...-ext.length]} - cotas#{ext}"
-      end
-
       def self.caminho_saida(s, page)
         alvo = s[:replace].to_s
         if !alvo.empty? && s[:pages].length == 1
@@ -342,11 +333,12 @@ module STAND1
       QUADRO_COM_COTAS = 1.6    # quanto o quadro da cena cresce para caber as cotas que ficam fora dele
       SONDA_W   = 1200
 
-      def self.corte_auto?(s, view)
+      def self.corte_auto?(s, view, com_cotas = false)
         return false unless s[:corte]
         cam = view.camera
         return false if cam.perspective?
-        [:planta, :iso].include?(Planta.tipo_camera(cam)[:tipo])
+        tipo = Planta.tipo_camera(cam)[:tipo]
+        [:planta, :iso].include?(tipo) || (com_cotas && tipo == :vista)
       rescue
         false
       end
@@ -418,6 +410,7 @@ module STAND1
       # Reenquadra a câmera no desenho e devolve [largura, altura] da imagem final (nil se
       # não deu para medir: a cena sai como está).
       def self.enquadrar(view, larg, pct)
+        @medida_corte = nil
         return nil unless defined?(Sketchup::ImageRep)
         asp0 = cam_aspecto(view)
         a = sondar(view) or return nil
@@ -457,6 +450,20 @@ module STAND1
         dims_finais(larg, asp)
       end
 
+      # Margens medidas no último refinamento (% do lado maior da imagem): vão para o Registro quando
+      # saem do alvo — é o dado que mostra por que um corte não ficou com as quatro margens iguais.
+      def self.avisar_margens(s, nome)
+        m = @medida_corte
+        return unless m && m[:w] && m[:h]
+        lado = [m[:w], m[:h]].max.to_f
+        e = m[:x0] / lado * 100; d = (m[:w] - m[:x1]) / lado * 100
+        c = m[:y0] / lado * 100; b = (m[:h] - m[:y1]) / lado * 100
+        alvo = s[:corte_pct]
+        return if [e, d, c, b].all? { |v| (v - alvo).abs <= 1.5 }
+        s[:avisos] << format("%s: margens do corte fora do alvo (%.1f%%) — esq %.1f%%, dir %.1f%%, topo %.1f%%, base %.1f%% (%s).",
+                             nome, alvo, e, d, c, b, m[:estavel] ? 'estável' : 'não estabilizou')
+      end
+
       # A resolução escolhida vale para o lado maior (planta alta não vira uma tira gigante).
       def self.dims_finais(larg, asp)
         asp >= 1.0 ? limitar(larg.to_i, (larg.to_i / asp).round) : limitar((larg.to_i * asp).round, larg.to_i)
@@ -484,6 +491,7 @@ module STAND1
             pad = 1.15
           end
           return asp unless c
+          @medida_corte = { w: w, h: h, x0: c[:x0], x1: c[:x1] + 1, y0: (de_cima ? c[:r0] : h - 1 - c[:r1]), y1: (de_cima ? c[:r1] + 1 : h - c[:r0]), estavel: false }
           upp = cam_h * pad / h
           y0 = de_cima ? c[:r0] : h - 1 - c[:r1]
           y1 = de_cima ? c[:r1] + 1 : h - c[:r0]
@@ -501,6 +509,7 @@ module STAND1
           cur_w = cam_h * asp
           estavel = (fh - cam_h).abs < 0.004 * cam_h && (fw - cur_w).abs < 0.004 * cur_w &&
                     du.abs < 0.004 * cur_w && dv.abs < 0.004 * cam_h
+          (@medida_corte[:estavel] = true) if estavel
           break if estavel
           deslocar_camera(view, du, dv, fh, fw / fh)
           cx += du; cy += dv; asp = fw / fh
