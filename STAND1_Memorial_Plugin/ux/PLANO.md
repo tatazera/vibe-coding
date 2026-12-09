@@ -59,7 +59,7 @@ como tag.
 
 ## Fases
 
-1. **Protótipo** `ux/prototipo.html`: página navegável com dados de exemplo (caixa de entrada,
+1. **Feita (aguardando validação):** protótipo `ux/prototipo.html`: página navegável com dados de exemplo (caixa de entrada,
    chips, teclado, arrastar, sugestões, ambientes, aba Memorial com aviso "modelo mudou").
    Validação com o Tarcisio antes de seguir.
 2. **Motor Ruby**: leitura de atributos com prioridade, varredura "mais externo", grupos nomeados,
