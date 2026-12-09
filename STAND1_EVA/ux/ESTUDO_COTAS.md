@@ -145,3 +145,12 @@ segurança para modelo pesado. Planta, vista, ISO e a futura prévia (fase 2) co
   não a peça mais alta. Uma peça que passa dessa altura em mais de 30 cm (painel de LED sobre treliça,
   testeira alta) ganha cota própria, junto dela: do chão até a peça e a altura da peça, em escada.
   São no máximo 3 peças.
+
+## Planta = corte (quarto teste)
+
+- **Planta baixa:** só as peças que o plano de corte atravessa (zmin < corte < zmax) guiam as cotas. O que está
+  abaixo (palco, carpete, balcão baixo) ou acima do corte não é seccionado e não é cotado. Sem plano de corte
+  horizontal ativo, a planta cota tudo como antes e avisa no Registro. Uma futura planta de COBERTURA (sem corte)
+  cotaria as arestas vistas do plano.
+- **ISO:** a cota de altura sobe da ponta da cota horizontal que termina mais à esquerda da imagem, com o mesmo
+  afastamento; a linha vertical fica alinhada com a ponta da horizontal.

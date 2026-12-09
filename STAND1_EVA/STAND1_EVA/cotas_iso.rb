@@ -274,13 +274,14 @@ module STAND1
       # mn, mx: cantos do envelope [x, y, z] em polegadas. d: direção do olhar [x, y, z].
       # u_de: lambda [x, y, z] -> posição horizontal na tela (esquerda < direita).
       # Devolve { larg:, prof:, alt: } com { a:, b:, off: } ([x,y,z] e vetor de afastamento).
-      # env_xy: [[xmin, ymin], [xmax, ymax]] do envelope de tudo (a cota de altura sobe na quina dele mais
-      # à esquerda da imagem e é afastada para fora: fica fora da silhueta e não some atrás das peças).
-      def self.posicoes(mn, mx, d, u_de, alt_z = nil, env_xy = nil)
+      # A cota de altura sobe da ponta da cota horizontal que termina mais à esquerda da imagem, com o mesmo
+      # afastamento (a linha vertical fica alinhada com a ponta da horizontal e fora da silhueta).
+      def self.posicoes(mn, mx, d, u_de, alt_z = nil)
         off_m  = [[[mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]].max / M * OFFSET_FRACAO, OFFSET_MIN_M].max, OFFSET_MAX_M].min
         off    = off_m * M
         z0     = mn[2]
         za, zb = alt_z || [mn[2], mx[2]]        # altura: paredes/testeiras (ou, sem elas, tudo)
+        za = z0 if (za - z0).abs <= 0.10 * M    # base na mesma cota da ponta horizontal (piso e parede quase no mesmo nível)
         cantos = [[mn[0], mn[1]], [mx[0], mn[1]], [mx[0], mx[1]], [mn[0], mx[1]]]
 
         # canto do piso mais perto da câmera (menor projeção na direção do olhar)
@@ -290,9 +291,10 @@ module STAND1
         ax = fx == mn[0] ? mx[0] : mn[0]            # extremidade oposta da aresta em x
         ay = fy == mn[1] ? mx[1] : mn[1]
 
-        # quina mais à esquerda da imagem: onde sobe a cota de altura
-        emn, emx = env_xy || [[mn[0], mn[1]], [mx[0], mx[1]]]
-        lx, ly, off_alt = quina_esquerda(emn, emx, z0, u_de, off)
+        # A cota de altura sobe da PONTA da cota horizontal que termina mais à esquerda da imagem, com o mesmo
+        # afastamento: a linha vertical fica alinhada com a ponta da horizontal.
+        pontas = [[ax, fy, [0.0, oy * off, 0.0]], [fx, ay, [ox * off, 0.0, 0.0]]]    # fim de larg e fim de prof
+        lx, ly, off_alt = pontas.min_by { |x, y, _o| u_de.call([x, y, z0]) }
 
         {
           larg: { a: [fx, fy, z0], b: [ax, fy, z0], off: [0.0, oy * off, 0.0], valor: (mx[0] - mn[0]).abs },
@@ -353,7 +355,11 @@ module STAND1
           u, v = proj.call([x, y, pi[:z]]); us << u; vs << v
         end
         piso2 = { umin: us.min, umax: us.max, vmin: vs.min, vmax: vs.max }
-        pecas = pecas_2d(nos, piso2, tipo)
+        # Planta é um CORTE: só as peças que o plano de corte atravessa guiam as cotas (o que está abaixo ou
+        # acima dele não é seccionado). Sem plano de corte horizontal ativo, vale tudo, e avisa.
+        corte = tipo == :planta ? Planta.corte_z(model) : nil
+        avisos << "#{nome}: sem plano de corte horizontal ativo — a planta cota todas as peças, não só as seccionadas." if tipo == :planta && corte.nil?
+        pecas = pecas_2d(nos, piso2, tipo, corte)
         base = piso2
         if tipo == :vista
           # larguras: do piso ao que passa dele; alturas: do chão ao topo das peças que guiam
@@ -403,7 +409,7 @@ module STAND1
       # Peças do quadro projetadas na tela e classificadas pela forma (ver CotasMotor.classe).
       # piso2: retângulo do piso na tela. Na planta só entram peças sobre o piso; os conjuntos
       # (o estande inteiro) não contam, mas o que está dentro deles, sim.
-      def self.pecas_2d(nos, piso2, tipo)
+      def self.pecas_2d(nos, piso2, tipo, corte = nil)
         pw = piso2[:umax] - piso2[:umin]
         ph = piso2[:vmax] - piso2[:vmin]
         conjunto = lambda do |n|
@@ -415,6 +421,7 @@ module STAND1
           next if n[:umax] < piso2[:umin] || n[:umin] > piso2[:umax]               # fora do piso na largura
           next if tipo == :planta && (n[:vmax] < piso2[:vmin] || n[:vmin] > piso2[:vmax])
           next if n[:grande]
+          next if corte && !(n[:zmin] < corte && n[:zmax] > corte)               # não é seccionada pelo corte
           next if conjunto.call(n) && n[:classe] == :estrutura
           next unless LeituraNos.so_sob?(n) { |a| a[:grande] || conjunto.call(a) }
           out << { classe: n[:classe], umin: n[:umin], umax: n[:umax], vmin: n[:vmin], vmax: n[:vmax], l: n[:l], s: n[:s], h: n[:h] }
@@ -460,9 +467,8 @@ module STAND1
         alt = alturas(nos)
         alt_z = alt ? [alt[:zmin], alt[:zmax]] : nil
         avisos << "#{nome}: nenhuma parede/testeira achada no quadro — a altura da ISO é o topo de tudo que está nele." unless alt
-        env_xy = [[[mn.x, box[:min].x].min, [mn.y, box[:min].y].min], [[mx.x, box[:max].x].max, [mx.y, box[:max].y].max]]
         pos = posicoes([mn.x, mn.y, mn.z], [mx.x, mx.y, mx.z], [d.x, d.y, d.z],
-                       ->(p) { Planta.proj(Geom::Point3d.new(*p), fr)[0] }, alt_z, env_xy)
+                       ->(p) { Planta.proj(Geom::Point3d.new(*p), fr)[0] }, alt_z)
 
         ents = model.entities
         lista = pos.values
@@ -476,7 +482,7 @@ module STAND1
           zs = niveis_de_altura(alt[:topos], alt[:zmin], alt[:zmax])
           if zs.any?
             c = pos[:alt]
-            ([alt[:zmin]] + zs + [alt[:zmax]]).each_cons(2) do |z0, z1|
+            ([c[:a][2]] + zs + [alt[:zmax]]).each_cons(2) do |z0, z1|
               lista << { a: [c[:a][0], c[:a][1], z0], b: [c[:b][0], c[:b][1], z1], off: c[:off].map { |v| v * 0.5 }, valor: (z1 - z0).abs }
             end
           end
