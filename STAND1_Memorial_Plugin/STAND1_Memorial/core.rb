@@ -10,6 +10,8 @@ require 'fileutils'
 require 'digest'
 require 'tmpdir'
 require_relative 'dimensoes'
+require_relative 'classificacao'
+require_relative 'classificar_ui'
 
 module STAND1_Memorial
 
@@ -17,7 +19,7 @@ module STAND1_Memorial
   POL2_PARA_M2        = 0.0254 * 0.0254
 
   # ── VERSÃO + AUTO-UPDATE (via GitHub público) ───────────────────────────────
-  VERSAO        = "7.14.2"
+  VERSAO        = "8.0.0.1"
   URL_MANIFESTO = "https://raw.githubusercontent.com/tatazera/vibe-coding/main/STAND1_Memorial_Plugin/latest.json"
 
   # ── KVA ─────────────────────────────────────────────────────────────────────
@@ -1238,11 +1240,14 @@ module STAND1_Memorial
 
   def self.adicionar_revestimentos_auto(secoes_raw, materiais)
     kws = palavras_revestimento.map { |k| k.to_s.downcase }.reject(&:empty?)
-    return if kws.empty?
+    cls = Classificacao.mat_secoes(Sketchup.active_model)
+    return if kws.empty? && cls.empty?
 
     materiais.each do |m|
       nome = m["nome"].to_s
-      next unless kws.any? { |kw| nome.downcase.include?(kw) }
+      cod = cls[nome]
+      next if cod && cod != "R"                       # Elétrica / Fora: não é revestimento
+      next unless cod == "R" || kws.any? { |kw| nome.downcase.include?(kw) }
 
       chave = "rev_mat__#{nome}"
       next if secoes_raw["REVESTIMENTOS"][chave]
@@ -1260,12 +1265,15 @@ module STAND1_Memorial
   def self.adicionar_fita_led_auto(secoes_raw, materiais)
     larg = largura_fita_led
     return if larg <= 0
+    cls = Classificacao.mat_secoes(Sketchup.active_model)
 
     # Uma entrada por material de fita, usando o NOME REAL da textura
     # (ex.: "Fita LED COB branco quente") em vez de um rótulo genérico.
     materiais.each do |m|
       nome_mat = m["nome"].to_s
-      next unless PALAVRAS_FITA_LED.any? { |kw| nome_mat.downcase.include?(kw) }
+      cod = cls[nome_mat]
+      next if cod && cod != "L"                       # Revestimento / Fora
+      next unless cod == "L" || PALAVRAS_FITA_LED.any? { |kw| nome_mat.downcase.include?(kw) }
       area = m["area"].to_f
       next if area <= 0
 
@@ -1341,6 +1349,34 @@ module STAND1_Memorial
 
     secao_match = SECOES_PERMITIDAS.find { |s| tag_upper == s.upcase }
 
+    # Nova UX: a classificação por ATRIBUTO (instância → definição) vence a tag.
+    # "Fora do memorial" ignora a peça inteira; grupo classificado vira item.
+    if entidade.is_a?(Sketchup::ComponentInstance) || entidade.is_a?(Sketchup::Group)
+      cod_attr, _orig = Classificacao.codigo_attr(entidade)
+      if cod_attr == "F"
+        return
+      elsif cod_attr
+        secao_match = Classificacao::CODIGOS[cod_attr]
+        if @filtro_ambiente && Classificacao.ambiente_atribuido(entidade) != @filtro_ambiente
+          return
+        end
+        adicionar_componente(entidade, secao_match, secoes_raw, tr_pai)
+        return
+      end
+    end
+
+    # Varredura de itens soltos atribuídos a um ambiente: só entram os atribuídos.
+    # Ambientes (grupos marcados) nunca são atravessados nessa varredura.
+    if @filtro_ambiente
+      return if Classificacao.espaco_marcado?(entidade)
+      if secao_match && entidade.is_a?(Sketchup::ComponentInstance)
+        if Classificacao.ambiente_atribuido(entidade) == @filtro_ambiente
+          adicionar_componente(entidade, secao_match, secoes_raw, tr_pai)
+        end
+        return
+      end
+    end
+
     if entidade.is_a?(Sketchup::ComponentInstance)
       if secao_match
         adicionar_componente(entidade, secao_match, secoes_raw, tr_pai)
@@ -1385,7 +1421,7 @@ module STAND1_Memorial
   end
 
   def self.adicionar_componente(inst, secao, secoes_raw, tr_pai = nil)
-    nome = inst.definition.name
+    nome = inst.is_a?(Sketchup::Group) ? inst.name.to_s : inst.definition.name
     nome = "Componente sem nome" if nome.nil? || nome.strip.empty?
 
     dims    = dimensoes_reais(inst, tr_pai)
@@ -1924,6 +1960,17 @@ module STAND1_Memorial
     entities_do_container(container).each do |sub|
       processar_entidade(sub, secoes_raw, tag, tr)
     end
+    # peças soltas que o usuário atribuiu a este ambiente pela lista (nova UX)
+    Classificacao.processar_atribuidos(container, secoes_raw)
+  end
+
+  # Executa o bloco com o coletor restrito às peças atribuídas ao ambiente `pid`.
+  def self.com_filtro_ambiente(pid)
+    anterior = @filtro_ambiente
+    @filtro_ambiente = pid.to_s
+    yield
+  ensure
+    @filtro_ambiente = anterior
   end
 
   def self.coletar_dados_multi_espaco(model)
@@ -2325,9 +2372,9 @@ module STAND1_Memorial
   # ── MENU E BARRA DE FERRAMENTAS ─────────────────────────────────────────────
 
   unless file_loaded?(__FILE__)
-    cmd = UI::Command.new("STAND1_Memorial") { STAND1_Memorial.abrir_dialog }
+    cmd = UI::Command.new("STAND1_Memorial") { STAND1_Memorial.abrir_classificar }
     cmd.tooltip          = "STAND1_Memorial"
-    cmd.status_bar_text  = "Gerar Memorial Descritivo PDF/TXT"
+    cmd.status_bar_text  = "Classificar peças e gerar o Memorial Descritivo"
     cmd.menu_text        = "STAND1_Memorial"
 
     icon_dir = File.join(__dir__, 'icons')
@@ -2336,6 +2383,7 @@ module STAND1_Memorial
 
     menu = UI.menu("Plugins")
     menu.add_item(cmd)
+    menu.add_item("STAND1_Memorial — Memorial (janela clássica)") { STAND1_Memorial.abrir_dialog }
     menu.add_item("STAND1_Memorial — Diagnóstico de Revestimentos") do
       STAND1_Memorial.diagnostico_revestimentos
       UI.messagebox("Diagnóstico impresso na Janela > Ruby Console.\nCopie e me envie as linhas dos revestimentos que estão excedendo.")

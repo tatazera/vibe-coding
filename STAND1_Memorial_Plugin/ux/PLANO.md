@@ -68,3 +68,14 @@ como tag.
 3. **Interface ligada** (`html/ui2.*`, mesmos callbacks), interruptor interface nova/clássica por
    algumas semanas, `build.py` e `latest.json` no padrão do EVA.
 4. Conferência no SketchUp real e publicação.
+
+## Estado (versão de teste 8.0.0.1)
+
+- Motor (`classificacao.rb`), janela nova (`ui2.html`, `classificar_ui.rb`) e coletor do memorial já usam
+  atributos; testes: `ruby STAND1_Memorial/tests/test_classificacao.rb`.
+- Pacote de teste: `python3 STAND1_Memorial_Plugin/build_teste.py` → `teste/STAND1_Memorial_v<versão>.rbz`
+  (não mexe no `latest.json`). Nova versão de teste = subir o último número no loader.
+- O comando principal abre a janela nova; o memorial completo (editar, PDF, Canva, KVA) segue na janela
+  clássica, aberta pelo botão **Abrir memorial**. Edição na aba Memorial nova e o aviso "modelo mudou"
+  ficam para as próximas versões de teste.
+
