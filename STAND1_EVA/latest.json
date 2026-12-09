@@ -1,8 +1,12 @@
 {
-    "versao": "2.9.2",
-    "rbz": "https://raw.githubusercontent.com/tatazera/vibe-coding/main/STAND1_EVA/STAND1_EVA_v2.9.2.rbz",
-    "notas": "Cotas: bistrô, jardineira e outras peças de mobiliário deixam de gerar divisões nas cotas parciais; leitura mais leve em modelos com folhagem.",
+    "versao": "2.9.3",
+    "rbz": "https://raw.githubusercontent.com/tatazera/vibe-coding/main/STAND1_EVA/STAND1_EVA_v2.9.3.rbz",
+    "notas": "Planta baixa cota só as peças seccionadas pelo corte. ISO: cota de altura alinhada à ponta da cota horizontal.",
     "historico": [
+        {
+            "versao": "2.9.3",
+            "notas": "Planta: só as peças atravessadas pelo plano de corte guiam as cotas (sem plano de corte ativo, cota tudo e avisa no Registro). ISO: a cota de altura sobe da ponta da cota horizontal que termina mais à esquerda, com o mesmo afastamento."
+        },
         {
             "versao": "2.9.2",
             "notas": "Cotas: balcão agora exige 1,4 m de comprimento; bistrô, jardineira e pedestal contam como mobiliário e não guiam cota. Mobiliário não é aberto na leitura (jardineiras têm dezenas de grupos de folhagem)."
